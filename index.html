@@ -8929,6 +8929,15 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre></deta
                 <button id="popupHimejiBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、内蔵の姫路城（シンプル軽量版・基部 47.16m・鯱 94m）を置きます">姫路城</button>
                 <button id="popupShiratoriBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、内蔵の白鳥城（太陽公園・シンプル軽量版・基部 104.44m・尖塔 161.1m）を置きます">白鳥城</button>
                 <button id="popupTobaiBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、内蔵の唐梅閣（綾部山梅林・基部 141.3m・尖塔 155.6m）を置きます">唐梅閣</button>
+                <button id="photoStoreBtn1411" type="button" class="constellation-toggle-btn display-control-btn" style="display:none" title="姫路城などの写真の3Dのファイルを、この端末の中に保存します">写真の3Dを保存</button>
+                <button id="popupTobaiPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、唐梅閣と周りの山・木を写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます">唐梅閣（写真）</button>
+                <button id="popupHimejiPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、姫路城と周り約750m四方を写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます。初めは読み込みに数秒かかります">姫路城（写真）</button>
+                <button id="popupHakuchoPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、白鳥城（太陽公園）と周りを写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます。初めは読み込みに数秒かかります">白鳥城（写真）</button>
+                <button id="popupGifuPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、岐阜城（金華山の山頂）と周りを写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます">岐阜城（写真）</button>
+                <button id="popupPltowerPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、PLの塔（大平和祈念塔）と周りを写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます">PLの塔（写真）</button>
+                <button id="popupUmedaskyPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、梅田スカイビルと周りを写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます">梅田スカイビル（写真）</button>
+                <button id="popupOtokoyamaPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、姫路の男山（男山八幡宮・男山配水池公園）と周りを写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます">男山（写真）</button>
+                <button id="popupNagoyamaPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、姫路の名古山霊苑（仏舎利塔）と周りを写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます">名古山霊苑（写真）</button>
                 <div class="display-popup-slider" id="cloudSeaRow">
                   <label for="cloudSeaSlider">高度</label>
                   <button type="button" id="cloudSeaDownBtn" class="slider-step-btn" aria-label="雲海の高さを10m下げる" title="10m下げる">−</button>
@@ -10936,7 +10945,10 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1410-light";
+const APP_VERSION="1411-light";
+/* 【v1411】スマホ：止まった後の重い計算で画面をふさがない。"0" で元に戻す */
+var phoneSmooth1411=(()=>{try{return localStorage.getItem("starchasePhoneSmooth1411")!=="0";}catch(e){return true;}})();
+var finger1411={down:false,at:0,ui:false},sliceAt1411=0,stickSpot1411="",longest1411=0;
 var photoAtlasOn1410=(()=>{try{return localStorage.getItem("starchasePhotoAtlas1410")!=="0";}catch(e){return true;}})();
 var cam1410=null,fence1410=null,gpu1410={ms:0,slow:0,level:0,skip:0,tri:0,draws:0,hold:0};
 /* 【v1409】スマホ・タブレット（指で操作する端末）。写真の3Dの画像メモリーを抑えるかどうかに使う */
@@ -44634,6 +44646,33 @@ function computeOsmWaterFractionByBand(lat,lon,radiusKm,rings){
   }
   return bandProfiles;
 }
+async function computeOsmWaterFractionByBandSliced1411(lat,lon,radiusKm,rings){
+  const bandProfiles=TERRAIN_DISTANCE_BANDS.map(()=>new Array(360).fill(0));
+  if(!rings||!rings.length) return bandProfiles;
+  for(let az=0;az<360;az++){
+    if(az%6===0){const b1411=walk3dBreath1381();if(b1411)await b1411;}
+    const counts=new Array(TERRAIN_DISTANCE_BANDS.length).fill(0);
+    const totals=new Array(TERRAIN_DISTANCE_BANDS.length).fill(0);
+    const streaks=new Array(TERRAIN_DISTANCE_BANDS.length).fill(0);
+    const maxStreaks=new Array(TERRAIN_DISTANCE_BANDS.length).fill(0);
+    for(const distanceKm of OSM_WATER_DISTANCES_KM){
+      if(distanceKm>radiusKm) continue;
+      const layerIndex=TERRAIN_DISTANCE_BANDS.findIndex(band=>distanceKm>=band.min&&distanceKm<band.max);
+      if(layerIndex<0) continue;
+      totals[layerIndex]++;
+      const [pLat,pLon]=terrainDestination(lat,lon,az,distanceKm);
+      if(pointInWaterRings(pLat,pLon,rings)){
+        counts[layerIndex]++;
+        streaks[layerIndex]++;
+        maxStreaks[layerIndex]=Math.max(maxStreaks[layerIndex],streaks[layerIndex]);
+      }else streaks[layerIndex]=0;
+    }
+    // 距離帯が広いため単純な全サンプル比率では、小さな池が多数の陸地サンプルに埋もれてしまう。
+    // 水域サンプルが連続して2点以上ある場合を確実な水面として採用する。
+    TERRAIN_DISTANCE_BANDS.forEach((band,i)=>{bandProfiles[i][az]=totals[i]>0&&maxStreaks[i]>=2?1:0;});
+  }
+  return bandProfiles;
+}
 // v303の海岸線判定を水面マスクへ反映するための距離帯プロファイル。
 // 山体の形は後段の独立したDEM保護レイヤーで復元する。
 function computeCoastlineWaterFractionByBand(lat,lon,radiusKm,classifier){
@@ -44654,11 +44693,50 @@ function computeCoastlineWaterFractionByBand(lat,lon,radiusKm,classifier){
   }
   return profiles;
 }
+async function computeCoastlineWaterFractionByBandSliced1411(lat,lon,radiusKm,classifier){
+  const profiles=TERRAIN_DISTANCE_BANDS.map(()=>new Array(360).fill(0));
+  if(typeof classifier!=="function") return profiles;
+  for(let az=0;az<360;az++){
+    if(az%6===0){const b1411=walk3dBreath1381();if(b1411)await b1411;}
+    const streaks=new Array(TERRAIN_DISTANCE_BANDS.length).fill(0);
+    const maxima=new Array(TERRAIN_DISTANCE_BANDS.length).fill(0);
+    for(const distanceKm of OSM_WATER_DISTANCES_KM){
+      if(distanceKm>radiusKm) break;
+      const index=TERRAIN_DISTANCE_BANDS.findIndex(band=>distanceKm>=band.min&&distanceKm<band.max);
+      if(index<0) continue;
+      const [pLat,pLon]=terrainDestination(lat,lon,az,distanceKm);
+      if(classifier(pLat,pLon)){streaks[index]++;maxima[index]=Math.max(maxima[index],streaks[index]);}
+      else streaks[index]=0;
+    }
+    TERRAIN_DISTANCE_BANDS.forEach((band,index)=>{profiles[index][az]=maxima[index]>=2?1:0;});
+  }
+  return profiles;
+}
 // 方位ごとに、撮影地点から最初に現れる連続水域の開始・終了距離を求める。
 // 1点だけの一致はOSM境界や丸め誤差の可能性があるため採用しない。
 function computeOsmWaterSegments(lat,lon,radiusKm,rings){
   const nearKm=new Array(360).fill(null),farKm=new Array(360).fill(null);
   for(let az=0;az<360;az++){
+    let runStart=null,runEnd=null,runCount=0;
+    for(const distanceKm of OSM_WATER_DISTANCES_KM){
+      if(distanceKm>radiusKm) break;
+      const [pLat,pLon]=terrainDestination(lat,lon,az,distanceKm);
+      if(pointInWaterRings(pLat,pLon,rings)){
+        if(runStart===null) runStart=distanceKm;
+        runEnd=distanceKm;runCount++;
+      }else if(runStart!==null){
+        if(runCount>=2){nearKm[az]=runStart;farKm[az]=runEnd;break;}
+        runStart=null;runEnd=null;runCount=0;
+      }
+    }
+    if(nearKm[az]===null&&runStart!==null&&runCount>=2){nearKm[az]=runStart;farKm[az]=runEnd;}
+  }
+  return {nearKm,farKm};
+}
+async function computeOsmWaterSegmentsSliced1411(lat,lon,radiusKm,rings){
+  const nearKm=new Array(360).fill(null),farKm=new Array(360).fill(null);
+  for(let az=0;az<360;az++){
+    if(az%6===0){const b1411=walk3dBreath1381();if(b1411)await b1411;}
     let runStart=null,runEnd=null,runCount=0;
     for(const distanceKm of OSM_WATER_DISTANCES_KM){
       if(distanceKm>radiusKm) break;
@@ -45264,6 +45342,20 @@ function fetchOsmCoastlineWays(lat,lon,radiusKm=OSM_COASTLINE_RADIUS_KM){
 function computeCoastlineSeaSegments(lat,lon,classifier){
   const nearKm=new Array(360).fill(null),farKm=new Array(360).fill(null);
   for(let az=0;az<360;az++){
+    let start=null,end=null,count=0;
+    for(const distanceKm of OSM_WATER_DISTANCES_KM){
+      const [pLat,pLon]=terrainDestination(lat,lon,az,distanceKm);
+      if(classifier(pLat,pLon)){if(start===null) start=distanceKm;end=distanceKm;count++;}
+      else if(start!==null){if(count>=2){nearKm[az]=start;farKm[az]=end;break;}start=null;end=null;count=0;}
+    }
+    if(nearKm[az]===null&&start!==null&&count>=2){nearKm[az]=start;farKm[az]=end;}
+  }
+  return {nearKm,farKm};
+}
+async function computeCoastlineSeaSegmentsSliced1411(lat,lon,classifier){
+  const nearKm=new Array(360).fill(null),farKm=new Array(360).fill(null);
+  for(let az=0;az<360;az++){
+    if(az%6===0){const b1411=walk3dBreath1381();if(b1411)await b1411;}
     let start=null,end=null,count=0;
     for(const distanceKm of OSM_WATER_DISTANCES_KM){
       const [pLat,pLon]=terrainDestination(lat,lon,az,distanceKm);
@@ -45883,8 +45975,8 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
     resultObj.observerWaterNearby=!!resultObj.observerAtSea||osmObserverWater.water;
     resultObj._osmObserverApplied=true;   // 【v822】当て直しが済んだ印。キャッシュ読み込み後の再実行を1度で止める
     resultObj.observerWaterEvidence={osm:osmObserverWater,coastline:null};
-    const osmBandProfiles=computeOsmWaterFractionByBand(lat,lon,LAND_WATER_MAX_KM,rings);
-    const osmSegments=computeOsmWaterSegments(lat,lon,LAND_WATER_MAX_KM,rings);
+    const osmBandProfiles=phone1409&&phoneSmooth1411?await computeOsmWaterFractionByBandSliced1411(lat,lon,LAND_WATER_MAX_KM,rings):computeOsmWaterFractionByBand(lat,lon,LAND_WATER_MAX_KM,rings);
+    const osmSegments=phone1409&&phoneSmooth1411?await computeOsmWaterSegmentsSliced1411(lat,lon,LAND_WATER_MAX_KM,rings):computeOsmWaterSegments(lat,lon,LAND_WATER_MAX_KM,rings);
     const fallbackNear=(resultObj.waterNearKm||[]).slice();
     const fallbackFar=(resultObj.waterFarKm||[]).slice();
     resultObj.terrainLayers.forEach((layer,index)=>{
@@ -45924,12 +46016,16 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
     resultObj._osmWaterRingsCentre=[lat,lon];realTerrainState._osmWaterRingsCentre=[lat,lon];   /* 【v1038】 */
     resultObj._osmWaterRingsStale=false;realTerrainState._osmWaterRingsStale=false;
     // レイマーチ用グリッドも同じ規則で確定させる。水/陸の判定元を1箇所に保つ。
+    const wet1411=phone1409&&phoneSmooth1411?new Map():null;   /* 【v1411】先に細切れで調べ、最後に一度に書く */
+    if(wet1411)for(const grid of [resultObj.nearSurfaceGrid,resultObj.rayGrid])if(grid){let k=0;for(const row of grid){
+      if(k++%4===0){const b=walk3dBreath1381();if(b)await b;}
+      for(const p of row)if(p&&!p.baseNoData&&!p.baseKnown)wet1411.set(p,pointInWaterRings(p.lat,p.lon,rings));}}
     [resultObj.nearSurfaceGrid,resultObj.rayGrid].forEach(grid=>{
       if(!grid) return;
       grid.forEach(row=>row.forEach(point=>{
         if(!point) return;
         delete point.baseCoastlineSea;delete point.coastlineSeaCandidate;
-        point.water=!!point.baseNoData||!!point.baseKnown||pointInWaterRings(point.lat,point.lon,rings);
+        point.water=!!point.baseNoData||!!point.baseKnown||(wet1411&&wet1411.has(point)?wet1411.get(point):pointInWaterRings(point.lat,point.lon,rings));
       }));
     });
     // 海岸線は既存の湖・海判定を上書きせず、海側と確定した低い近距離面だけを追加する。
@@ -45945,7 +46041,7 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
         const coastlineObserverWater=classifyObserverWaterNeighborhood(lat,lon,coastlineClassifier);
         resultObj.observerWaterEvidence.coastline=coastlineObserverWater;
         resultObj.observerWaterNearby=!!resultObj.observerAtSea||osmObserverWater.water||coastlineObserverWater.water;
-        coastlineSegments=computeCoastlineSeaSegments(lat,lon,coastlineClassifier);
+        coastlineSegments=phone1409&&phoneSmooth1411?await computeCoastlineSeaSegmentsSliced1411(lat,lon,coastlineClassifier):computeCoastlineSeaSegments(lat,lon,coastlineClassifier);
         // 最大5kmまでに連続した海側区間がある方位を、背景水面専用の情報として保持する。
         // terrainLayers.waterProfileへは入れないため、海岸沿いの山・岬・山裾の形を変更しない。
         const rawCoastlineOpenSeaAz=coastlineSegments.nearKm.map(Number.isFinite);
@@ -45979,7 +46075,7 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
         // 水域ポリゴンや地形プロファイルは変更せず、海上の低いDEM片だけを識別するために使う。
         resultObj.coastlineSeaNearKm=coastlineSegments.nearKm.slice();
         resultObj.coastlineSeaFarKm=coastlineSegments.farKm.slice();
-        const coastlineBandProfiles=computeCoastlineWaterFractionByBand(lat,lon,LAND_WATER_MAX_KM,coastlineClassifier);
+        const coastlineBandProfiles=phone1409&&phoneSmooth1411?await computeCoastlineWaterFractionByBandSliced1411(lat,lon,LAND_WATER_MAX_KM,coastlineClassifier):computeCoastlineWaterFractionByBand(lat,lon,LAND_WATER_MAX_KM,coastlineClassifier);
         // v303の強い海判定を水面プロファイルへ戻す。既存の湖水面は消さず、海だけを追加する。
         resultObj.terrainLayers.forEach((layer,index)=>{
           if(layer.min>=LAND_WATER_MAX_KM) return;
@@ -46065,7 +46161,7 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
     const savedLabel=waterSource==="plan"?"・撮影計画の保存水域":(waterSource==="persistent"?"・保存済みキャッシュ":(waterSource==="static-vector"?"・OSM静的ベクトル":""));
     const coastLabel=Array.isArray(coastlineWays)&&coastlineWays.length?`・海岸線${coastlineWays.length}本`:"";
     resultObj._osmRefineDetail=(rings.length?`${rings.length}形状${savedLabel}`:`水域なし・正常応答${savedLabel}`)+coastLabel;
-    externalGeoCacheSet(terrainCacheId(key),resultObj);
+    if(!stickKey1411(key))externalGeoCacheSet(terrainCacheId(key),resultObj);   /* 【v1411】 */
     setExternalDataStatus("water","ready",resultObj._osmRefineDetail);
   }).catch(()=>{
     settleWatchdog();
@@ -46103,6 +46199,7 @@ function terrainProfileCacheLimit(){
 /* 【v837】移動が止まったとみなすまでの待ち時間。 */
 const TERRAIN_SETTLE_MS=300;
 let terrainSettleTimer=0,terrainSettleArmed=false,terrainSettlePendingKey="";
+function stickKey1411(key){return phone1409&&phoneSmooth1411&&key===stickSpot1411;}
 function requestRealTerrainProfile(lat,lon){
   if(arActive) return;
   const key=`${lat.toFixed(4)},${lon.toFixed(4)}`;
@@ -46214,7 +46311,7 @@ function requestRealTerrainProfile(lat,lon){
     }else{
       result._osmRefinePending=false;
       refineTerrainWaterWithOsm(lat,lon,key,result);
-      if(!fromPersistent) externalGeoCacheSet(terrainCacheId(key),result);
+      if(!fromPersistent&&!stickKey1411(key)) externalGeoCacheSet(terrainCacheId(key),result);   /* 【v1411】 */
     }
   })().catch(()=>{
     if(token!==realTerrainState.requestToken)return;
@@ -64520,10 +64617,68 @@ async function pm3dFetch1408(m){
   if(location.protocol==="file:")return pm3dScript1408(m);
   const r=await fetch(m.url);if(!r.ok)throw new Error("読み込めません "+m.url+" "+r.status);return r.arrayBuffer();
 }
+/* 【v1411】写真の3Dのファイル（pm3d_phone.py が作る .sc3d）を、ブラウザの中の保管庫（IndexedDB）に入れて使う。どこにも送らない。
+   中身：SC3D・見出しの長さ・見出し{key,name}・gzip した PM3D。 */
+const photoStore1411={db:null,have:new Map()};
+function photoDb1411(){
+  return photoStore1411.db||(photoStore1411.db=new Promise((ok,ng)=>{const r=indexedDB.open("starchasePhoto3d",1);
+    r.onupgradeneeded=()=>r.result.createObjectStore("files",{keyPath:"key"});r.onsuccess=()=>ok(r.result);r.onerror=()=>{photoStore1411.db=null;ng(r.error);};}));
+}
+async function photoDbDo1411(mode,f){
+  const db=await photoDb1411();
+  return new Promise((ok,ng)=>{const t=db.transaction("files",mode),r=f(t.objectStore("files"));t.oncomplete=()=>ok(r&&r.result);t.onerror=t.onabort=()=>ng(t.error||new Error("保存できません"));});
+}
+async function photoUnpack1411(buf){
+  const b=new Uint8Array(buf),v=new DataView(buf);
+  if(b.length<16||v.getUint32(0,true)!==0x44334353)throw new Error("StarChase の写真3Dのファイルではありません");
+  const n=v.getUint32(4,true),head=JSON.parse(new TextDecoder().decode(b.subarray(8,8+n)));
+  if(typeof DecompressionStream==="undefined")throw new Error("iOS を16.4以上に更新してください");
+  let pm;try{pm=await new Response(new Blob([b.subarray(8+n)]).stream().pipeThrough(new DecompressionStream("gzip"))).arrayBuffer();}catch(e){throw new Error("ファイルが途中で切れています。入れ直してください");}
+  return {head,pm};
+}
+async function photoStoreRead1411(m){
+  const r=await photoDbDo1411("readonly",s=>s.get(m.key));if(!r)throw new Error("まだ保存されていません");
+  return (await photoUnpack1411(r.data)).pm;
+}
+async function photoStoreRefresh1411(){
+  const list=await photoDbDo1411("readonly",s=>s.getAllKeys()),old=photoStore1411.have;photoStore1411.have=new Map(list.map(k=>[k,old.get(k)||0]));
+  for(const m of WALK3D_PHOTO_MODELS1358)if(m.store){const b=document.getElementById("popup"+m.key[0].toUpperCase()+m.key.slice(1)+"PhotoBtn");if(b)b.style.display=photoStore1411.have.has(m.key)?"":"none";}
+}
+async function photoStoreAdd1411(file){
+  const data=await file.arrayBuffer(),{head,pm}=await photoUnpack1411(data);
+  const m=WALK3D_PHOTO_MODELS1358.find(q=>q.store&&q.key===head.key);if(!m)throw new Error("この版では使えない場所です");
+  walk3dPhotoParse1359(pm);   /* 読めることを確かめてからしまう */
+  await photoDbDo1411("readwrite",s=>s.put({key:head.key,name:head.name,savedAt:Date.now(),data}));
+  m.failAt1408=0;m.told1408=false;m.error=null;photoStore1411.have.set(m.key,data.byteLength);return head.name;
+}
+function photoStoreOpen1411(){
+  const o=document.createElement("div");o.id="photoStoreBox1411";o.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
+  o.innerHTML='<div style="background:#111a2c;color:#fff;border:1px solid #3d5680;border-radius:14px;padding:18px;max-width:420px;width:100%;max-height:80vh;overflow:auto;font-size:15px;line-height:1.6"><b style="font-size:17px">写真の3Dをこの端末に保存</b><div style="margin:6px 0 10px">「ファイル」に入れた .sc3d を選びます（まとめて選べます）。保存は端末の中だけで、どこにも送りません。</div><div data-list></div><div data-msg style="min-height:1.6em;color:#ffd97a"></div><input type="file" multiple style="display:none"><div style="display:flex;gap:10px;margin-top:10px"><button type="button" data-pick style="flex:1;min-height:44px;border-radius:10px;border:0;background:#3b82f6;color:#fff;font-size:15px">ファイルを選ぶ</button><button type="button" data-close style="flex:1;min-height:44px;border-radius:10px;border:1px solid #6b7fa3;background:none;color:#fff;font-size:15px">閉じる</button></div></div>';
+  const q=x=>o.querySelector(x),inp=q("input"),msg=q("[data-msg]"),list=q("[data-list]");let busy=false;
+  const show=async()=>{
+    let rows=[];try{rows=(await photoDbDo1411("readonly",s=>s.getAll())).map(r=>({key:r.key,name:r.name,mb:r.data.byteLength/1048576}));await photoStoreRefresh1411();}catch(e){msg.textContent="保管庫を開けません。プライベートブラウズでは使えません";}
+    list.textContent=rows.length?"":"保存済み：まだありません";
+    for(const r of rows){const d=document.createElement("div");d.style.cssText="display:flex;align-items:center;gap:8px;margin:4px 0";const t=document.createElement("span");t.style.cssText="flex:1;min-width:0;white-space:nowrap";t.textContent="✓ "+r.name+"（"+r.mb.toFixed(1)+"MB）";
+      const x=document.createElement("button");x.type="button";x.textContent="消す";x.style.cssText="flex:0 0 auto;width:auto;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #6b7fa3;background:none;color:#fff";
+      x.onclick=async()=>{if(busy||!confirm(r.name+"をこの端末から消しますか？"))return;const b=document.getElementById("popup"+r.key[0].toUpperCase()+r.key.slice(1)+"PhotoBtn");if(b&&b.getAttribute("aria-pressed")==="true")b.click();
+        await photoDbDo1411("readwrite",s=>s.delete(r.key));const m=WALK3D_PHOTO_MODELS1358.find(k=>k.key===r.key);if(m)m.dec=null;show();};
+      d.append(t,x);list.append(d);}
+  };
+  q("[data-pick]").onclick=()=>{if(!busy)inp.click();};q("[data-close]").onclick=()=>{if(!busy)o.remove();};
+  inp.onchange=async()=>{
+    const fs=[...inp.files];inp.value="";if(!fs.length)return;busy=true;const ok=[],ng=[];
+    try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist();}catch(e){}
+    for(const f of fs){msg.textContent="保存しています… "+f.name;await new Promise(r=>setTimeout(r,30));
+      try{ok.push(await photoStoreAdd1411(f));}catch(e){ng.push(f.name+"："+(e&&e.name==="QuotaExceededError"?"端末の空きが足りません":e&&e.message||e));}}
+    busy=false;await show();msg.textContent=(ok.length?"保存しました："+ok.join("・")+"。「表示」の「（写真）」ボタンで出せます。":"")+(ng.length?" 保存できませんでした："+ng.join(" / "):"");
+  };
+  document.body.append(o);show();
+}
 const PHOTO_NAMES1408={himeji:"姫路城",hakucho:"白鳥城",nagoyama:"名古山霊苑"};
 function pm3dFailed1408(m){
   m.failAt1408=performance.now();   /* 続けて読み直さない（30秒たって次に描くときに、もう一度だけ試す） */
   if(m.told1408)return;m.told1408=true;
+  if(m.store){showSkySearchPopup("写真の3Dを出せません："+m.error);return;}
   showSkySearchPopup((PHOTO_NAMES1408[m.key]||m.key)+"（写真）のデータを読み込めません。<br>htmlと同じ場所に「photo3d」フォルダーを置いてください");
 }
 function walk3dPhotoLoad1359(m){
@@ -64533,7 +64688,8 @@ function walk3dPhotoLoad1359(m){
   (async()=>{
     try{
       let buf;
-      if(m.b64){const s=atob(m.b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);buf=u.buffer;}
+      if(m.store)buf=await photoStoreRead1411(m);   /* 【v1411】 */
+      else if(m.b64){const s=atob(m.b64),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);buf=u.buffer;}
       else buf=await pm3dFetch1408(m);
       m.dec=walk3dPhotoParse1359(buf);m.error=null;m.failAt1408=0;m.told1408=false;
     }catch(err){m.error=String(err&&err.message||err);console.warn("写真の3D模型",m.key,m.error);pm3dFailed1408(m);}
@@ -65620,13 +65776,13 @@ async function walk3dPrepare1334(){
     if(st.building!==key)return;
     const at=(gx,gy)=>{const X=Math.floor(gx/256),Y=Math.floor(gy/256);const t=tiles.get(X+","+Y);return t?t[(gy-Y*256)*256+(gx-X*256)]:NaN;};
     const z=new Float32Array(G*G),w=new Uint8Array(G*G);
-    for(let iy=0;iy<G;iy++)for(let ix=0;ix<G;ix++){
+    for(let iy=0;iy<G;iy++){if(iy%12===0){const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return;}}for(let ix=0;ix<G;ix++){
       const la=lat0+(iy-N)*S/mLat,lo=lon0+(ix-N)*S/mLon;
       const fx=tx(lo)*256-.5,fy=ty(la)*256-.5,gx=Math.floor(fx),gy=Math.floor(fy),u=fx-gx,v=fy-gy;
       const vs=[at(gx,gy),at(gx+1,gy),at(gx,gy+1),at(gx+1,gy+1)],ws=[(1-u)*(1-v),u*(1-v),(1-u)*v,u*v];
       let sum=0,wt=0;for(let q=0;q<4;q++)if(Number.isFinite(vs[q])){sum+=vs[q]*ws[q];wt+=ws[q];}
       const k=iy*G+ix;if(wt>.5)z[k]=sum/wt;else{z[k]=0;w[k]=1;}
-    }
+    }}
     near={S,N,G,z,w};
   }catch(e){near=null;st.lastError="足元の標高: "+String(e&&e.message||e);}
   if(st.building!==key)return;
@@ -66321,9 +66477,17 @@ function replay3dActive1381(){
   try{return !!(replay3dOn1381&&walk3dOn1334&&driveLogReplayState1223?.playing&&walk3dState1334().last3d);}catch(e){return false;}
 }
 /* 再生中・前進中の網の作り直しを細切れにする（1回で作ると引っかかる） */
+(()=>{   /* 【v1411】指が触れているか、最後に触ったのはいつ・どこか */
+  const on=e=>{finger1411.at=performance.now();if(e.type==="pointerdown"){finger1411.down=true;const t=e.target;finger1411.ui=!(t&&t.closest&&(t.closest("#droneStickLeft,#droneStickRight")||t===el.photoCanvas||t.tagName==="CANVAS"));}
+    else if(e.type!=="pointermove")finger1411.down=false;};
+  for(const t of ["pointerdown","pointermove","pointerup","pointercancel"])window.addEventListener(t,on,{capture:true,passive:true});
+})();
+if(phone1409){let l=0;const f=t=>{if(l&&document.visibilityState==="visible")longest1411=Math.max(longest1411,t-l);l=document.visibilityState==="visible"?t:0;requestAnimationFrame(f);};requestAnimationFrame(f);}
 function walk3dBreath1381(){
-  try{if(!driveLogReplayState1223?.playing)return null;}catch(e){return null;}
-  return new Promise(resolve=>{let done=false;const go=()=>{if(!done){done=true;resolve();}};
+  const phone=phone1409&&phoneSmooth1411;   /* 【v1411】スマホは8ミリ秒ごとに区切り、操作と描画を先に通す */
+  if(phone){if(performance.now()-sliceAt1411<8)return null;}
+  else try{if(!driveLogReplayState1223?.playing)return null;}catch(e){return null;}
+  return new Promise(resolve0=>{const resolve=()=>{sliceAt1411=performance.now();resolve0();};let done=false;const go=()=>{if(!done){done=true;resolve();}};
     requestAnimationFrame(()=>setTimeout(go,0));setTimeout(go,120);});
 }
 function replay3dScene1381(){
@@ -67411,7 +67575,7 @@ async function hbPlaceOk1402(){
 /* 【v1409】「スマホで開く.bat」で開いたときだけ、3Dが動いているかをPCの黒い画面に知らせる（場所・設定は送らない） */
 window.phoneReport1409=()=>{
   const st=walk3dState1334(),g=st.progs,ph={};for(const m of WALK3D_PHOTO_MODELS1358)if(m.on()){const r=g&&g.photoRes&&g.photoRes[m.key];ph[m.key]=m.error||(r?(r.ready?"表示":"読込中")+" 縮小"+Math.round(r.scale*100)+"% "+Math.round(r.mb)+"MB 失敗"+r.bad:"読込中");}
-  return {版:APP_VERSION,移動3D:st.frames||0,移動ms:Math.round(st.lastMs||0),静止3D:st.nearFrames||0,静止ms:Math.round(st.nearMs||0),使えない理由:st.nearUsed?"":st.nearWhy||"",移動で外れた:st.fallbacks,エラー:st.lastError||"",GPU切れ:glLost1409,GPUms:Math.round(gpu1410.ms),待ち:gpu1410.skip,映り込み段:gpu1410.level,描いた回数:gpu1410.draws,三角形万:Math.round(gpu1410.tri/1e4),
+  return {版:APP_VERSION,移動3D:st.frames||0,移動ms:Math.round(st.lastMs||0),静止3D:st.nearFrames||0,静止ms:Math.round(st.nearMs||0),使えない理由:st.nearUsed?"":st.nearWhy||"",移動で外れた:st.fallbacks,エラー:st.lastError||"",GPU切れ:glLost1409,最長の止まり:(()=>{const v=Math.round(longest1411);longest1411=0;return v;})(),GPUms:Math.round(gpu1410.ms),待ち:gpu1410.skip,映り込み段:gpu1410.level,描いた回数:gpu1410.draws,三角形万:Math.round(gpu1410.tri/1e4),
     写真:ph,花火:hb1402.frames,花火ms:Math.round(hb1402.ms||0),花火エラー:hb1402.err||""};
 };
 
@@ -67624,7 +67788,7 @@ function walk3dViewDraw1342(){
 }
 function walk3dDefer1334(ctx){
   if(!walk3dOn1334||walk3dSkyOnly1342)return false;
-  if(walk3dSettle1344&&typeof photoCtx!=="undefined"&&ctx===photoCtx){walk3dSettle1344.deferred++;return true;}   /* 【v1344】止めた直後は写真と網がそろうまで今の絵のまま */
+  if(walk3dSettle1344&&typeof photoCtx!=="undefined"&&ctx===photoCtx&&!(phone1409&&phoneSmooth1411&&settleMoving1411())){walk3dSettle1344.deferred++;return true;}   /* 【v1344】止めた直後は写真と網がそろうまで今の絵のまま */
   const st=walk3dDefer1334.st||(walk3dDefer1334.st=walk3dState1334());
   if(!st.last3d||st.drawing)return false;
   try{
@@ -67777,15 +67941,27 @@ function walk3dSettleFinish1344(why){
   drawPhoto._terrainRenderKey=null;
   try{update();}catch(e){console.warn("[walk3d1344]",e);}
 }
+/* 【v1411】スマホ：動かしている・指が触れている・離した直後か */
+function settleHold1411(){
+  if(!(phone1409&&phoneSmooth1411))return false;
+  if(settleMoving1411())return true;
+  const q=performance.now()-finger1411.at;
+  return finger1411.down&&q<8000||q<(finger1411.ui?300:2000);
+}
+function settleMoving1411(){try{return walkActive()||photoDragging||zoomActive1384()||camActive1386()||replay3dActive1381();}catch(e){return false;}}
 function walk3dSettleStart1344(){
   if(!walk3dOn1334)return false;
+  if(phone1409&&phoneSmooth1411&&walk3dSettle1344){walk3dSettle1344.t0=walk3dSettle1344.born=performance.now();return true;}
   if(walk3dSettle1344)walk3dSettleFinish1344("やり直し");
-  const s={t0:performance.now(),deferred:0,timer:0};
-  s.cancel=()=>walk3dSettleFinish1344("操作");
+  const s={t0:performance.now(),deferred:0,timer:0};s.born=s.t0;
+  s.cancel=()=>{if(phone1409&&phoneSmooth1411){s.t0=performance.now();return;}walk3dSettleFinish1344("操作");};
   ["pointerdown","keydown","wheel"].forEach(t=>window.addEventListener(t,s.cancel,true));
   const poll=()=>{
     if(walk3dSettle1344!==s)return;
-    const wait=walk3dSettleReady1344();
+    if(settleHold1411()){s.t0=performance.now();s.timer=setTimeout(poll,60);return;}   /* 【v1411】 */
+    if(phone1409&&phoneSmooth1411&&finger1411.ui&&finger1411.at>(s.born||s.t0))return walk3dSettleFinish1344("ボタン");   /* ボタンを押したら、すぐ絵に出す */
+    let wait=walk3dSettleReady1344();
+    if(!wait&&phone1409&&phoneSmooth1411&&performance.now()-s.t0<1500){const r=realTerrainProfileCache.get(realTerrainState.key);if(r&&r._osmRefinePending)wait="水域";}   /* 【v1411】描き直しを1回にまとめる */
     if(!wait&&performance.now()-s.t0>=150)return walk3dSettleFinish1344("そろった");
     if(performance.now()-s.t0>=WALK3D_SETTLE_MAX_MS1344)return walk3dSettleFinish1344("時間切れ:"+wait);
     s.timer=setTimeout(poll,50);
@@ -67831,7 +68007,8 @@ setInterval(()=>{const out=document.getElementById("walk3d1334Readout");if(out&&
    高さは国土地理院のレーザ測量の標高に合わせた（模型の地面と 5m・1mメッシュの差で求めた。Google Earth の海抜より約1.5m低い）。
    ・唐梅閣：20タイル。尖塔の先 34°46'40.00"N 134°32'19.91"E、海抜153.87m（Google Earth 155.6m）。埋め込み。
    ・姫路城：570タイル（約750m四方）。大天守の東の鯱 34°50'21.70"N 134°41'38.16"E、海抜92.56m（Google Earth 94.0m）。photo3d/himeji.pm3d。 */
-
+WALK3D_PHOTO_MODELS1358.push({key:"tobai",lat:34+46/60+40.00/3600,lon:134+32/60+19.91/3600,on:()=>tobaiPhotoOn,
+  store:true});
 /* 【v1361】目印（大天守の東の鯱、Google Earth）のままだと、模型が地図（地理院の写真・道路）より西へ12.0m・北へ2.8mずれていた。その分だけ動かす。 */
 /* 【v1362】白鳥城（太陽公園）：586タイル（東西約720m・南北約570m）。尖塔の先 34°53'12.77"N 134°37'49.15"E、海抜155.47m（Google Earth 156.4m）。 photo3d/hakucho.pm3d。 */
 /* 【v1363】岐阜城（金華山）：50タイル（天守から東西・南北とも約80m）。天守の屋根の西の端 35°26'2.16"N 136°46'55.29"E、海抜352.2m（Google Earth 355m）。 内蔵。 */
@@ -67839,13 +68016,18 @@ setInterval(()=>{const out=document.getElementById("walk3d1334Readout");if(out&&
 /* 【v1366】梅田スカイビル（高さ約173m）：168タイル（ビルから東西・南北とも約70〜190m）。屋上の南東の角 34°42'18.23"N 135°29'25.92"E、海抜172.91m（Google Earth 172.5m）。 内蔵。 */
 /* 【v1373】男山（姫路・男山八幡宮と男山配水池公園）：71タイル（約250m四方）。本殿の屋根の東の角 34°50'30.25"N 134°41'21.73"E、海抜50.6m（Google Earth 52m、GEは地理院より+1.4m）。 内蔵。 */
 /* 【v1374】名古山霊苑（姫路）：407タイル（東西約630m・南北約690m）。仏舎利塔のてっぺん 34°50'35.86"N 134°40'29.42"E、海抜80.0m（Google Earth 81m、GEは地理院より+1.0m）。photo3d/nagoyama.pm3d（35.7MB）。 */
-
-
-
-
-
-
-
+WALK3D_PHOTO_MODELS1358.push({key:"nagoyama",lat:(34+50/60+35.86/3600),lon:(134+40/60+29.42/3600),on:()=>nagoyamaPhotoOn,store:true});
+WALK3D_PHOTO_MODELS1358.push({key:"otokoyama",lat:(34+50/60+30.25/3600)+(0.0)/111320,lon:(134+41/60+21.73/3600)+(0.0)/(111320*Math.cos((34+50/60+30.25/3600)*Math.PI/180)),on:()=>otokoyamaPhotoOn,store:true});
+WALK3D_PHOTO_MODELS1358.push({key:"umedasky",lat:(34+42/60+18.23/3600)+(0.0)/111320,lon:(135+29/60+25.92/3600)+(0.0)/(111320*Math.cos((34+42/60+18.23/3600)*Math.PI/180)),on:()=>umedaskyPhotoOn,store:true});
+WALK3D_PHOTO_MODELS1358.push({key:"pltower",lat:(34+30/60+7.95/3600)+(0.0)/111320,lon:(135+35/60+9.25/3600)+(0.0)/(111320*Math.cos((34+30/60+7.95/3600)*Math.PI/180)),on:()=>pltowerPhotoOn,store:true});
+WALK3D_PHOTO_MODELS1358.push({key:"gifu",lat:(35+26/60+2.16/3600)+(0.0)/111320,lon:(136+46/60+55.29/3600)+(0.0)/(111320*Math.cos((35+26/60+2.16/3600)*Math.PI/180)),on:()=>gifuPhotoOn,store:true});
+WALK3D_PHOTO_MODELS1358.push({key:"hakucho",lat:(34+53/60+12.77/3600)+(0.0)/111320,lon:(134+37/60+49.15/3600)+(0.0)/(111320*Math.cos((34+53/60+12.77/3600)*Math.PI/180)),on:()=>hakuchoPhotoOn,store:true});
+WALK3D_PHOTO_MODELS1358.push({key:"himeji",lat:34+50/60+21.70/3600-2.8/111320,lon:134+41/60+38.16/3600+12.0/(111320*Math.cos((34+50/60+21.70/3600)*Math.PI/180)),on:()=>himejiPhotoOn,store:true});
+if(WALK3D_PHOTO_MODELS1358.some(m=>m.store)){   /* 【v1411】軽い版 */
+  const b=document.getElementById("photoStoreBtn1411");b.style.display="";b.addEventListener("click",photoStoreOpen1411);
+  for(const m of WALK3D_PHOTO_MODELS1358)if(m.store){const c=document.getElementById("popup"+m.key[0].toUpperCase()+m.key.slice(1)+"PhotoBtn");if(c)c.style.display="none";}
+  photoStoreRefresh1411().catch(e=>console.warn("写真の3Dの保管庫",e));
+}
 
 /* ═════ 【v1376】写真の3Dの面の上に立つ ═════
    足元の高さは国土地理院の標高で決めているが、写真の3Dの面とは段差や石垣のそばで1〜3mほど違い、目が面の下に入ることがあった。
@@ -69694,6 +69876,7 @@ function stepObserver(forwardM,strafeM){
   el.lon.value=nextLon;
   el.citySelect.value=0; // 手動で動かしたのでプリセットから外す
   walkMoved=true;
+  if(phone1409)stickSpot1411=`${(+nextLat).toFixed(4)},${(+nextLon).toFixed(4)}`;   /* 【v1411】 */
   /* 移動中も地名を追いかける。これまでは地点確定のときだけ問い合わせていたので、
      動かし続けているあいだ地名が古いままだった。
      updateSimAddress は約100m四方で答えを覚えているので、同じ区画にいる限り
