@@ -8932,6 +8932,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre></deta
                 <button id="photoStoreBtn1411" type="button" class="constellation-toggle-btn display-control-btn" style="display:none" title="姫路城などの写真の3Dのファイルを、この端末の中に保存します">写真の3Dを保存</button>
                 <button id="popupTobaiPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、唐梅閣と周りの山・木を写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます">唐梅閣（写真）</button>
                 <button id="popupHimejiPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、姫路城と周り約750m四方を写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます。初めは読み込みに数秒かかります">姫路城（写真）</button>
+                <button id="popupHimejiCleanPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、寸法を測って一から作った姫路城（大天守・小天守・櫓・塀・石垣・お堀・木）を3Dで描きます。3D表示のときだけ出ます。町並みは入っていません">姫路城（オリジナル）</button>
                 <button id="popupHakuchoPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、白鳥城（太陽公園）と周りを写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます。初めは読み込みに数秒かかります">白鳥城（写真）</button>
                 <button id="popupGifuPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、岐阜城（金華山の山頂）と周りを写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます">岐阜城（写真）</button>
                 <button id="popupPltowerPhotoBtn" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="ONにすると、PLの塔（大平和祈念塔）と周りを写真の3D（Google Earth と同じデータ）で描きます。3D表示のときだけ出ます">PLの塔（写真）</button>
@@ -10945,13 +10946,14 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1412-light";
+const APP_VERSION="1413-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
-const PHOTO_LIMIT1412={name:{himeji:"姫路城",hakucho:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣"},big:["himeji","hakucho","nagoyama"],order:null,crash:null};
+const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣"},big:["himeji","hakucho","nagoyama"],order:null,crash:null};
 function photoFlag1412(k,v){
   switch(k){
     case "himeji":if(v===false)himejiPhotoOn=false;return himejiPhotoOn;
+    case "himejiClean":if(v===false)himejiCleanOn=false;return himejiCleanOn;   /* 【v1413】 */
     case "hakucho":if(v===false)hakuchoPhotoOn=false;return hakuchoPhotoOn;
     case "nagoyama":if(v===false)nagoyamaPhotoOn=false;return nagoyamaPhotoOn;
     case "otokoyama":if(v===false)otokoyamaPhotoOn=false;return otokoyamaPhotoOn;
@@ -10987,7 +10989,7 @@ function photoLimit1412(){
     photoLive1412();
     if(stale&&!off.length)setTimeout(()=>{try{syncDisplayPopupControls();scheduleSaveSettings();}catch(e){}},2500);
     if(off.length){
-      const t=(why||"スマホのメモリーを守るため、")+"<br>"+off.map(k=>P.name[k]+"（写真）").join("・")+"をOFFにしました";
+      const t=(why||"スマホのメモリーを守るため、")+"<br>"+off.map(k=>P.name[k]+(k==="himejiClean"?"（オリジナル）":"（写真）")).join("・")+"をOFFにしました";
       setTimeout(()=>{try{showSkySearchPopup(t);clearTimeout(skySearchPopupTimer);skySearchPopupTimer=setTimeout(()=>{el.skySearchPopup.classList.remove("show");skySearchPopupTimer=null;},5000);syncDisplayPopupControls();drawPhoto._terrainRenderKey=null;update();scheduleSaveSettings();}catch(e){}},why?2500:0);
     }
   }catch(e){}   /* 起動の途中（まだ変数が無い）では何もしない */
@@ -13508,7 +13510,7 @@ const el={
   constellationToggleBtn:$("constellationToggleBtn"), planetToggleBtn:$("planetToggleBtn"), mobileSettingsBtn:$("mobileSettingsBtn"), closeSettingsBtn:$("closeSettingsBtn"),
   namedStarsToggleBtn:$("namedStarsToggleBtn"), starGroupsToggleBtn:$("starGroupsToggleBtn"), popupShowLabelsBtn:$("popupShowLabelsBtn"), popupMountainNamesBtn:$("popupMountainNamesBtn"), popupFujiDetailBtn:$("popupFujiDetailBtn"),
   popupRealSunMoonBtn:$("popupRealSunMoonBtn"),
-  popupSunsetModeBtn:$("popupSunsetModeBtn"), popupVignetteBtn:$("popupVignetteBtn"), popupRealMilkyWayBtn:$("popupRealMilkyWayBtn"), popupMilkyWayPositionTrailBtn:$("popupMilkyWayPositionTrailBtn"), popupConstellationLinesBtn:$("popupConstellationLinesBtn"), popupSunPathBtn:$("popupSunPathBtn"), popupMoonPathBtn:$("popupMoonPathBtn"), popupHorizonLineBtn:$("popupHorizonLineBtn"), popupSouth50Btn:$("popupSouth50Btn"), popupSkylineBtn:$("popupSkylineBtn"), droneBadge:$("droneBadge"), droneAltitudeSpeedPanel:$("droneAltitudeSpeedPanel"), droneAltitudeSpeedSlider:$("droneAltitudeSpeedSlider"), droneAltitudeSpeedVal:$("droneAltitudeSpeedVal"), droneForcedDescentBtn:$("droneForcedDescentBtn"), droneAltitudeStopBtn:$("droneAltitudeStopBtn"), simTopStack:$("simTopStack"), simAddressLabel:$("simAddressLabel"), simLoadingLabel:$("simLoadingLabel"), highDetailStatusLabel:$("highDetailStatusLabel"), darumaTelephotoBanner:$("darumaTelephotoBanner"), droneSticks:$("droneSticks"), droneMapPanel:$("droneMapPanel"), droneMapTabBtn:$("droneMapTabBtn"), droneMap:$("droneMap"), droneMapLayerBtn:$("droneMapLayerBtn"), mapMeasureBtn:$("mapMeasureBtn"), mapMeasureEndBtn:$("mapMeasureEndBtn"), mapMoonLinesBtn:$("mapMoonLinesBtn"), mapSunLinesBtn:$("mapSunLinesBtn"), mapMeasureReadout:$("mapMeasureReadout"), droneStickLeft:$("droneStickLeft"), droneStickRight:$("droneStickRight"), popupTerrainMeshBtn:$("popupTerrainMeshBtn"), popupWorldGridBtn:$("popupWorldGridBtn"), popupContourBtn:$("popupContourBtn"), popupRoadBtn:$("popupRoadBtn"), popupMinorRoadBtn:$("popupMinorRoadBtn"), popupPhotoTexBtn:$("popupPhotoTexBtn"), popupPhotoWaterBtn:$("popupPhotoWaterBtn"), popupRailBtn:$("popupRailBtn"), popupTrainHeadlightsBtn:$("popupTrainHeadlightsBtn"), popupAkashiBtn:$("popupAkashiBtn"), popupHimejiBtn:$("popupHimejiBtn"), popupShiratoriBtn:$("popupShiratoriBtn"),popupTobaiBtn:$("popupTobaiBtn"),popupTobaiPhotoBtn:$("popupTobaiPhotoBtn"),popupHimejiPhotoBtn:$("popupHimejiPhotoBtn"),popupHakuchoPhotoBtn:$("popupHakuchoPhotoBtn"),popupGifuPhotoBtn:$("popupGifuPhotoBtn"),popupPltowerPhotoBtn:$("popupPltowerPhotoBtn"),popupUmedaskyPhotoBtn:$("popupUmedaskyPhotoBtn"),popupOtokoyamaPhotoBtn:$("popupOtokoyamaPhotoBtn"),popupNagoyamaPhotoBtn:$("popupNagoyamaPhotoBtn"), popupPlaceNameBtn:$("popupPlaceNameBtn"), popupFavPlacesBtn:$("popupFavPlacesBtn"), popupDriveLogBtn:$("popupDriveLogBtn"),   /* 【v1082】【v1105】 */
+  popupSunsetModeBtn:$("popupSunsetModeBtn"), popupVignetteBtn:$("popupVignetteBtn"), popupRealMilkyWayBtn:$("popupRealMilkyWayBtn"), popupMilkyWayPositionTrailBtn:$("popupMilkyWayPositionTrailBtn"), popupConstellationLinesBtn:$("popupConstellationLinesBtn"), popupSunPathBtn:$("popupSunPathBtn"), popupMoonPathBtn:$("popupMoonPathBtn"), popupHorizonLineBtn:$("popupHorizonLineBtn"), popupSouth50Btn:$("popupSouth50Btn"), popupSkylineBtn:$("popupSkylineBtn"), droneBadge:$("droneBadge"), droneAltitudeSpeedPanel:$("droneAltitudeSpeedPanel"), droneAltitudeSpeedSlider:$("droneAltitudeSpeedSlider"), droneAltitudeSpeedVal:$("droneAltitudeSpeedVal"), droneForcedDescentBtn:$("droneForcedDescentBtn"), droneAltitudeStopBtn:$("droneAltitudeStopBtn"), simTopStack:$("simTopStack"), simAddressLabel:$("simAddressLabel"), simLoadingLabel:$("simLoadingLabel"), highDetailStatusLabel:$("highDetailStatusLabel"), darumaTelephotoBanner:$("darumaTelephotoBanner"), droneSticks:$("droneSticks"), droneMapPanel:$("droneMapPanel"), droneMapTabBtn:$("droneMapTabBtn"), droneMap:$("droneMap"), droneMapLayerBtn:$("droneMapLayerBtn"), mapMeasureBtn:$("mapMeasureBtn"), mapMeasureEndBtn:$("mapMeasureEndBtn"), mapMoonLinesBtn:$("mapMoonLinesBtn"), mapSunLinesBtn:$("mapSunLinesBtn"), mapMeasureReadout:$("mapMeasureReadout"), droneStickLeft:$("droneStickLeft"), droneStickRight:$("droneStickRight"), popupTerrainMeshBtn:$("popupTerrainMeshBtn"), popupWorldGridBtn:$("popupWorldGridBtn"), popupContourBtn:$("popupContourBtn"), popupRoadBtn:$("popupRoadBtn"), popupMinorRoadBtn:$("popupMinorRoadBtn"), popupPhotoTexBtn:$("popupPhotoTexBtn"), popupPhotoWaterBtn:$("popupPhotoWaterBtn"), popupRailBtn:$("popupRailBtn"), popupTrainHeadlightsBtn:$("popupTrainHeadlightsBtn"), popupAkashiBtn:$("popupAkashiBtn"), popupHimejiBtn:$("popupHimejiBtn"), popupShiratoriBtn:$("popupShiratoriBtn"),popupTobaiBtn:$("popupTobaiBtn"),popupTobaiPhotoBtn:$("popupTobaiPhotoBtn"),popupHimejiPhotoBtn:$("popupHimejiPhotoBtn"),popupHimejiCleanPhotoBtn:$("popupHimejiCleanPhotoBtn"),popupHakuchoPhotoBtn:$("popupHakuchoPhotoBtn"),popupGifuPhotoBtn:$("popupGifuPhotoBtn"),popupPltowerPhotoBtn:$("popupPltowerPhotoBtn"),popupUmedaskyPhotoBtn:$("popupUmedaskyPhotoBtn"),popupOtokoyamaPhotoBtn:$("popupOtokoyamaPhotoBtn"),popupNagoyamaPhotoBtn:$("popupNagoyamaPhotoBtn"), popupPlaceNameBtn:$("popupPlaceNameBtn"), popupFavPlacesBtn:$("popupFavPlacesBtn"), popupDriveLogBtn:$("popupDriveLogBtn"),   /* 【v1082】【v1105】 */
   popupTrailBtn:$("popupTrailBtn"), popupTrailNameBtn:$("popupTrailNameBtn"), trailIncludeTrackBox:$("trailIncludeTrackBox"),   /* 【v1101】 */
   overlayTrailDayColor:$("overlayTrailDayColor"), overlayTrailNightColor:$("overlayTrailNightColor"),
   overlayTrailDayBright:$("overlayTrailDayBright"), overlayTrailDayBrightVal:$("overlayTrailDayBrightVal"),
@@ -25970,6 +25972,7 @@ async function syncShiratoriBuiltin(){
 let tobaiOn=false;
 let tobaiPhotoOn=false;
 let himejiPhotoOn=false;   /* 【v1359】姫路城（写真） */
+let himejiCleanOn=false;   /* 【v1413】姫路城（オリジナル）。写真・内蔵のシンプル版とは同時に出さない */
 let hakuchoPhotoOn=false;   /* 【v1362】白鳥城（写真） */
 let gifuPhotoOn=false;   /* 【v1363】岐阜城（写真） */
 let pltowerPhotoOn=false;   /* 【v1364】PLの塔（写真） */
@@ -32849,6 +32852,10 @@ function syncDisplayPopupControls(){
     el.popupHimejiPhotoBtn.classList.toggle("active",himejiPhotoOn);
     el.popupHimejiPhotoBtn.setAttribute("aria-pressed",String(himejiPhotoOn));
   }
+  if(el.popupHimejiCleanPhotoBtn){   /* 【v1413】 */
+    el.popupHimejiCleanPhotoBtn.classList.toggle("active",himejiCleanOn);
+    el.popupHimejiCleanPhotoBtn.setAttribute("aria-pressed",String(himejiCleanOn));
+  }
   if(el.popupHakuchoPhotoBtn){   /* 【v1362】 */
     el.popupHakuchoPhotoBtn.classList.toggle("active",hakuchoPhotoOn);
     el.popupHakuchoPhotoBtn.setAttribute("aria-pressed",String(hakuchoPhotoOn));
@@ -33048,7 +33055,7 @@ el.popupAkashiBtn.addEventListener("click",()=>{
 });
 if(el.popupHimejiBtn)el.popupHimejiBtn.addEventListener("click",()=>{   /* 【v1030】 */
   himejiCastleOn=!himejiCastleOn;
-  if(himejiCastleOn)himejiPhotoOn=false;   /* 【v1359】写真の姫路城と二重にしない */
+  if(himejiCastleOn)himejiPhotoOn=himejiCleanOn=false;   /* 【v1359】写真の姫路城と二重にしない */
   drawPhoto._terrainRenderKey=null;
   syncDisplayPopupControls();update();scheduleSaveSettings();
   syncHimejiBuiltin();
@@ -33100,7 +33107,15 @@ if(el.popupHakuchoPhotoBtn)el.popupHakuchoPhotoBtn.addEventListener("click",()=>
 });
 if(el.popupHimejiPhotoBtn)el.popupHimejiPhotoBtn.addEventListener("click",()=>{   /* 【v1359】 */
   himejiPhotoOn=!himejiPhotoOn;
+  if(himejiPhotoOn)himejiCleanOn=false;
   if(himejiPhotoOn&&himejiCastleOn){himejiCastleOn=false;syncHimejiBuiltin();}
+  drawPhoto._terrainRenderKey=null;
+  syncDisplayPopupControls();update();scheduleSaveSettings();
+});
+if(el.popupHimejiCleanPhotoBtn)el.popupHimejiCleanPhotoBtn.addEventListener("click",()=>{   /* 【v1413】 */
+  himejiCleanOn=!himejiCleanOn;
+  if(himejiCleanOn)himejiPhotoOn=false;
+  if(himejiCleanOn&&himejiCastleOn){himejiCastleOn=false;syncHimejiBuiltin();}
   drawPhoto._terrainRenderKey=null;
   syncDisplayPopupControls();update();scheduleSaveSettings();
 });
@@ -36072,6 +36087,7 @@ function collectPersistedSettings(){
     tobaiOn:tobaiOn,   /* 【v1357】 */
     tobaiPhotoOn:tobaiPhotoOn,   /* 【v1358】 */
     himejiPhotoOn:himejiPhotoOn,   /* 【v1359】 */
+    himejiCleanOn:himejiCleanOn,   /* 【v1413】 */
     hakuchoPhotoOn:hakuchoPhotoOn,   /* 【v1362】 */
     gifuPhotoOn:gifuPhotoOn,   /* 【v1363】 */
     pltowerPhotoOn:pltowerPhotoOn,   /* 【v1364】 */
@@ -36241,6 +36257,7 @@ const USER_DEFAULT_SETTINGS={
  "tobaiOn": false,
  "tobaiPhotoOn": false,
  "himejiPhotoOn": false,
+ "himejiCleanOn": false,
  "hakuchoPhotoOn": false,
  "gifuPhotoOn": false,
  "pltowerPhotoOn": false,
@@ -36547,6 +36564,7 @@ async function applyPersistedSettingsText(stored){
     if(tobaiOn)setTimeout(()=>{syncTobaiBuiltin();},0);
     tobaiPhotoOn=!!s.tobaiPhotoOn&&!tobaiOn;   /* 【v1358】既定 OFF */
     himejiPhotoOn=!!s.himejiPhotoOn&&!himejiCastleOn;   /* 【v1359】既定 OFF */
+    himejiCleanOn=!!s.himejiCleanOn&&!himejiCastleOn&&!himejiPhotoOn;   /* 【v1413】既定 OFF */
     hakuchoPhotoOn=!!s.hakuchoPhotoOn&&!shiratoriCastleOn;   /* 【v1362】既定 OFF */
     gifuPhotoOn=!!s.gifuPhotoOn;   /* 【v1363】既定 OFF */
     pltowerPhotoOn=!!s.pltowerPhotoOn;   /* 【v1364】既定 OFF */
@@ -64729,12 +64747,12 @@ function photoStoreOpen1411(){
   };
   document.body.append(o);show();
 }
-const PHOTO_NAMES1408={himeji:"姫路城",hakucho:"白鳥城",nagoyama:"名古山霊苑"};
+const PHOTO_NAMES1408={himeji:"姫路城",himejiClean:"姫路城（オリジナル）",hakucho:"白鳥城",nagoyama:"名古山霊苑"};
 function pm3dFailed1408(m){
   m.failAt1408=performance.now();   /* 続けて読み直さない（30秒たって次に描くときに、もう一度だけ試す） */
   if(m.told1408)return;m.told1408=true;
   if(m.store){showSkySearchPopup("写真の3Dを出せません："+m.error);return;}
-  showSkySearchPopup((PHOTO_NAMES1408[m.key]||m.key)+"（写真）のデータを読み込めません。<br>htmlと同じ場所に「photo3d」フォルダーを置いてください");
+  showSkySearchPopup((PHOTO_NAMES1408[m.key]||m.key)+(m.key==="himejiClean"?"":"（写真）")+"のデータを読み込めません。<br>htmlと同じ場所に「photo3d」フォルダーを置いてください");
 }
 function walk3dPhotoLoad1359(m){
   if(m.dec||m.loading)return m.dec||null;
@@ -68090,6 +68108,7 @@ WALK3D_PHOTO_MODELS1358.push({key:"umedasky",lat:(34+42/60+18.23/3600)+(0.0)/111
 WALK3D_PHOTO_MODELS1358.push({key:"pltower",lat:(34+30/60+7.95/3600)+(0.0)/111320,lon:(135+35/60+9.25/3600)+(0.0)/(111320*Math.cos((34+30/60+7.95/3600)*Math.PI/180)),on:()=>pltowerPhotoOn,store:true});
 WALK3D_PHOTO_MODELS1358.push({key:"gifu",lat:(35+26/60+2.16/3600)+(0.0)/111320,lon:(136+46/60+55.29/3600)+(0.0)/(111320*Math.cos((35+26/60+2.16/3600)*Math.PI/180)),on:()=>gifuPhotoOn,store:true});
 WALK3D_PHOTO_MODELS1358.push({key:"hakucho",lat:(34+53/60+12.77/3600)+(0.0)/111320,lon:(134+37/60+49.15/3600)+(0.0)/(111320*Math.cos((34+53/60+12.77/3600)*Math.PI/180)),on:()=>hakuchoPhotoOn,store:true});
+WALK3D_PHOTO_MODELS1358.push({key:"himejiClean",lat:34+50/60+21.70/3600-(2.8+125)/111320,lon:134+41/60+38.16/3600+12.0/(111320*Math.cos((34+50/60+21.70/3600)*Math.PI/180))-70/(111320*Math.cos((34+50/60+21.70/3600-2.8/111320)*Math.PI/180)),on:()=>himejiCleanOn,store:true});
 WALK3D_PHOTO_MODELS1358.push({key:"himeji",lat:34+50/60+21.70/3600-2.8/111320,lon:134+41/60+38.16/3600+12.0/(111320*Math.cos((34+50/60+21.70/3600)*Math.PI/180)),on:()=>himejiPhotoOn,store:true});
 if(WALK3D_PHOTO_MODELS1358.some(m=>m.store)){   /* 【v1411】軽い版 */
   const b=document.getElementById("photoStoreBtn1411");b.style.display="";b.addEventListener("click",photoStoreOpen1411);
