@@ -10945,7 +10945,53 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1411-light";
+const APP_VERSION="1412-light";
+/* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
+   前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
+const PHOTO_LIMIT1412={name:{himeji:"姫路城",hakucho:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣"},big:["himeji","hakucho","nagoyama"],order:null,crash:null};
+function photoFlag1412(k,v){
+  switch(k){
+    case "himeji":if(v===false)himejiPhotoOn=false;return himejiPhotoOn;
+    case "hakucho":if(v===false)hakuchoPhotoOn=false;return hakuchoPhotoOn;
+    case "nagoyama":if(v===false)nagoyamaPhotoOn=false;return nagoyamaPhotoOn;
+    case "otokoyama":if(v===false)otokoyamaPhotoOn=false;return otokoyamaPhotoOn;
+    case "umedasky":if(v===false)umedaskyPhotoOn=false;return umedaskyPhotoOn;
+    case "pltower":if(v===false)pltowerPhotoOn=false;return pltowerPhotoOn;
+    case "gifu":if(v===false)gifuPhotoOn=false;return gifuPhotoOn;
+    case "tobai":if(v===false)tobaiPhotoOn=false;return tobaiPhotoOn;
+  }
+  return false;
+}
+function photoLive1412(){   /* 出している間だけ残る印。落ちると消えずに残る */
+  const P=PHOTO_LIMIT1412;
+  try{if(P.order&&P.order.length&&document.visibilityState==="visible")localStorage.setItem("starchasePhotoLive1412",JSON.stringify(P.order));else localStorage.removeItem("starchasePhotoLive1412");}catch(e){}
+}
+function photoLimit1412(){
+  if(!phone1409)return;
+  const P=PHOTO_LIMIT1412;
+  try{
+    const keys=Object.keys(P.name),first=!P.ready;let on=keys.filter(k=>photoFlag1412(k)),stale=false;
+    if(!P.ready&&!on.length)return;P.ready=true;   /* 設定を戻す前は何もしない */
+    if(!P.order){try{P.order=JSON.parse(localStorage.getItem("starchasePhotoOrder1412"))||[];}catch(e){P.order=[];}}
+    if(first&&localStorage.getItem("starchasePhotoOrder1412")!==null)on=on.filter(k=>{if(P.order.includes(k))return true;photoFlag1412(k,false);stale=true;return false;});   /* OFFにした直後に落ちて、設定だけ古いまま残ったもの */
+    let o=P.order.filter(k=>on.includes(k));for(const k of on)if(!o.includes(k))o.push(k);
+    let max=2;try{max=localStorage.getItem("starchasePhotoMax1412")==="1"?1:2;}catch(e){}
+    let off=[],why="";const drop=k=>{photoFlag1412(k,false);off.push(k);o=o.filter(q=>q!==k);};
+    if(P.crash&&on.length){
+      const n=P.crash.length;P.crash=null;why="前回、途中で落ちたようです。";
+      if(n>=2){max=1;why+="これからは1つずつ出します。";try{localStorage.setItem("starchasePhotoMax1412","1");}catch(e){}}else max=0;
+    }
+    const big=o.filter(k=>P.big.includes(k));for(const k of big.slice(0,-1))drop(k);
+    while(o.length>max)drop(o[0]);
+    P.order=o;try{localStorage.setItem("starchasePhotoOrder1412",JSON.stringify(o));}catch(e){}
+    photoLive1412();
+    if(stale&&!off.length)setTimeout(()=>{try{syncDisplayPopupControls();scheduleSaveSettings();}catch(e){}},2500);
+    if(off.length){
+      const t=(why||"スマホのメモリーを守るため、")+"<br>"+off.map(k=>P.name[k]+"（写真）").join("・")+"をOFFにしました";
+      setTimeout(()=>{try{showSkySearchPopup(t);clearTimeout(skySearchPopupTimer);skySearchPopupTimer=setTimeout(()=>{el.skySearchPopup.classList.remove("show");skySearchPopupTimer=null;},5000);syncDisplayPopupControls();drawPhoto._terrainRenderKey=null;update();scheduleSaveSettings();}catch(e){}},why?2500:0);
+    }
+  }catch(e){}   /* 起動の途中（まだ変数が無い）では何もしない */
+}
 /* 【v1411】スマホ：止まった後の重い計算で画面をふさがない。"0" で元に戻す */
 var phoneSmooth1411=(()=>{try{return localStorage.getItem("starchasePhoneSmooth1411")!=="0";}catch(e){return true;}})();
 var finger1411={down:false,at:0,ui:false},sliceAt1411=0,stickSpot1411="",longest1411=0;
@@ -10953,6 +10999,12 @@ var photoAtlasOn1410=(()=>{try{return localStorage.getItem("starchasePhotoAtlas1
 var cam1410=null,fence1410=null,gpu1410={ms:0,slow:0,level:0,skip:0,tri:0,draws:0,hold:0};
 /* 【v1409】スマホ・タブレット（指で操作する端末）。写真の3Dの画像メモリーを抑えるかどうかに使う */
 var phone1409=(()=>{try{return matchMedia("(pointer:coarse)").matches&&!matchMedia("(any-pointer:fine)").matches||/iPhone|iPad|Android/.test(navigator.userAgent);}catch(e){return false;}})();
+if(phone1409){
+  try{const v=localStorage.getItem("starchasePhotoLive1412");if(v){PHOTO_LIMIT1412.crash=JSON.parse(v);localStorage.removeItem("starchasePhotoLive1412");}}catch(e){}
+  setTimeout(()=>{PHOTO_LIMIT1412.crash=null;},15000);
+  window.addEventListener("pagehide",()=>{try{localStorage.removeItem("starchasePhotoLive1412");}catch(e){}});
+  document.addEventListener("visibilitychange",photoLive1412);
+}
 var glLost1409=0;
 var pcFs1406={on:false,fill:true,before:null,idle:0,busy:false},CAM_SEC_MAX1406=180;   /* 【v1406】起動の途中から読まれるので、ここで用意する */
 function correctionCloudLocalMeta1304(kind) {
@@ -32689,6 +32741,7 @@ trainSunWindowsSync1280();
 
 /* 「表示」ポップアップ内の6ボタンを、設定画面側の既存機能と常に同期する。 */
 function syncDisplayPopupControls(){
+  photoLimit1412();   /* 【v1412】 */
   moonSurfaceSync1320();moonDarkSideSync1321();
   zodiacalLightSync1288();
   trainSunWindowsSync1280();
@@ -36500,6 +36553,7 @@ async function applyPersistedSettingsText(stored){
     umedaskyPhotoOn=!!s.umedaskyPhotoOn;   /* 【v1366】既定 OFF */
     otokoyamaPhotoOn=!!s.otokoyamaPhotoOn;   /* 【v1373】既定 OFF */
     nagoyamaPhotoOn=!!s.nagoyamaPhotoOn;   /* 【v1374】既定 OFF */
+    photoLimit1412();   /* 【v1412】 */
     placeNameVisible=s.placeNameVisible!==false;
     daylightStarsOn=!!s.daylightStarsOn;   /* 【v1037】既定 OFF */
     if(el.animationSpeedSelect&&Number.isFinite(+s.animationSpeed)){
@@ -64591,8 +64645,9 @@ function walk3dPhotoParse1359(buf){
   let px=0;const dims=[],imgs=[];for(let i=0;i<nimg;i++){const u=new Uint8Array(buf,o,lens[i]);{const q=jpgPx1409(u);dims.push(q);px+=q[0]*q[1];}imgs.push(new Blob([u],{type:"image/jpeg"}));o+=lens[i];}
   const idx=new Uint32Array(ni);
   for(let p=0;p<np;p++){const v0=table[p*5],i0=table[p*5+2],ic=table[p*5+3];for(let k=0;k<ic;k++)idx[i0+k]=idx16[i0+k]+v0;}
-  const e=new Int16Array(buf,vOff,nv),n=new Int16Array(buf,vOff+nv*2,nv),a=new Uint16Array(buf,vOff+nv*4,nv);
-  return {px,dims,unit,alt0,nv,ni,np,table,imgs,idx,e,n,a,vbytes:new Uint8Array(buf,vOff,nv*10)};
+  const B=phone1409?buf.slice(vOff,vOff+nv*10):buf,O=phone1409?0:vOff;   /* 【v1412】スマホは頂点だけ残し、ファイル全体は手放す */
+  const e=new Int16Array(B,O,nv),n=new Int16Array(B,O+nv*2,nv),a=new Uint16Array(B,O+nv*4,nv);
+  return {px,dims,unit,alt0,nv,ni,np,table,imgs,idx,e,n,a,vbytes:new Uint8Array(B,O,nv*10)};
 }
 /* 【v1408】html を直接開くと（file://）、ブラウザは fetch で隣のファイルを読ませない。<script> なら読めるので、
    同じデータを文字にした photo3d/<名前>.js（作るのは PC版試作_計算部品/pm3d_to_js.py）を読む。中身は pm3dPart1408(名前,番号,個数,文字) の並び。 */
@@ -64693,7 +64748,7 @@ function walk3dPhotoLoad1359(m){
       else buf=await pm3dFetch1408(m);
       m.dec=walk3dPhotoParse1359(buf);m.error=null;m.failAt1408=0;m.told1408=false;
     }catch(err){m.error=String(err&&err.message||err);console.warn("写真の3D模型",m.key,m.error);pm3dFailed1408(m);}
-    m.loading=false;if(m.dec)walk3dPhotoRedraw1359();
+    m.loading=false;if(m.dec||phone1409&&WALK3D_PHOTO_MODELS1358.some(q=>q!==m&&q.on()&&!q.dec))walk3dPhotoRedraw1359();
   })();
   return null;
 }
@@ -64795,8 +64850,8 @@ function photoAtlasRes1410(gl,g,m,d){
       if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
       gl.activeTexture(gl.TEXTURE0);r.tex[ai]=t;
     }
-    c.width=c.height=1;r.ready=true;walk3dPhotoRedraw1359();
-  })().catch(e=>{m.error=String(e&&e.message||e);console.warn("写真の3D模型",m.key,m.error);});
+    c.width=c.height=1;d.imgs=null;r.ready=true;walk3dPhotoRedraw1359();   /* 【v1412】写真はGPUにあるので手放す（作り直すときは読み直す） */
+  })().catch(e=>{r.dead=true;m.error=String(e&&e.message||e);console.warn("写真の3D模型",m.key,m.error);});
   return null;
 }
 /* 球（中心 x,y,z は網の座標、半径 r）が画面に入りうるか。遠い物・判断できないときは true */
@@ -64848,9 +64903,21 @@ function gpuBusy1410(){
   return false;
 }
 function fenceSet1410(gl){if(fence1410)return;try{const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();fence1410={gl,s,at:performance.now(),done:0,timer:0};fencePoll1410(fence1410);}catch(e){}}
+/* 【v1412】ほかの写真の3Dを読み込んでいる途中か */
+function photoBusy1412(g,m){return WALK3D_PHOTO_MODELS1358.some(q=>{if(q===m)return false;if(q.loading)return true;const r=g.photoRes[q.key];return !!(r&&!r.ready&&!r.dead);});}
+/* 【v1412】OFFのもの・60kmより遠くて見えないものは、GPUからも本体のメモリーからも手放す */
+function photoTidy1412(gl,g,mesh){
+  for(const m of WALK3D_PHOTO_MODELS1358){
+    if(m.on()&&!photoFar1412(m,mesh))continue;
+    photoDrop1409(gl,g,m);
+    if(m.dec&&!m.loading&&!(g.photoRes&&g.photoRes[m.key])&&!(m.water1382&&m.water1382.busy)){m.dec=null;m.index1375=null;}
+  }
+}
+function photoFar1412(m,mesh){const o=walk3dPhotoOff1359(m,mesh);return Math.hypot(o[0],o[1])>60000;}
 function walk3dPhotoRes1359(gl,g,m){
   g.photoRes=g.photoRes||{};
   let r=g.photoRes[m.key];if(r)return r.ready?r:null;
+  if(phone1409){if(m.dec&&!m.dec.imgs)m.dec=null;if(photoBusy1412(g,m))return null;}   /* 【v1412】1つずつ読む */
   const d=walk3dPhotoLoad1359(m);if(!d)return null;
   if(phone1409&&photoAtlasOn1410&&!m.noAtlas1410){try{return photoAtlasRes1410(gl,g,m,d);}catch(e){m.noAtlas1410=true;delete g.photoRes[m.key];walk3dState1334().lastError="写真のまとめ: "+String(e&&e.message||e);}}
   const plan=photoPlan1409(g,d);r=g.photoRes[m.key]={ready:false,tex:new Array(d.imgs.length).fill(null),mb:plan.mb,scale:plan.scale,bad:0};
@@ -65464,9 +65531,10 @@ function photoClip1382(gl,g,L){
 function walk3dPhotoTerrainMask1358(gl,g,mesh,L,allowed){photoGroundBind1382(gl,g,mesh,L,allowed);}
 function walk3dPhotoDraw1358(gl,g,mesh,common,dayF){
   if(!g.photo||!WALK3D_PHOTO_MODELS1358.length)return;
+  if(phone1409)photoTidy1412(gl,g,mesh);
   let set=false;const L=g.photo.L;
   for(const m of WALK3D_PHOTO_MODELS1358){
-    if(!m.on()){if(phone1409)photoDrop1409(gl,g,m);continue;}
+    if(!m.on()||phone1409&&photoFar1412(m,mesh))continue;   /* 【v1412】 */
     const r=walk3dPhotoRes1359(gl,g,m);if(!r)continue;
     const o=walk3dPhotoOff1359(m,mesh);if(Math.hypot(o[0],o[1])>60000||photoMirrorSkip1383(m,o))continue;
     if(!set){
