@@ -10936,7 +10936,10 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1408-light";
+const APP_VERSION="1409-light";
+/* 【v1409】スマホ・タブレット（指で操作する端末）。写真の3Dの画像メモリーを抑えるかどうかに使う */
+var phone1409=(()=>{try{return matchMedia("(pointer:coarse)").matches&&!matchMedia("(any-pointer:fine)").matches||/iPhone|iPad|Android/.test(navigator.userAgent);}catch(e){return false;}})();
+var glLost1409=0;
 var pcFs1406={on:false,fill:true,before:null,idle:0,busy:false},CAM_SEC_MAX1406=180;   /* 【v1406】起動の途中から読まれるので、ここで用意する */
 function correctionCloudLocalMeta1304(kind) {
   const store = correctionCloudLocalMeta1304.store ||= new Map();
@@ -30868,12 +30871,12 @@ function groundToneFilter(dayFactor){
   const lift=groundTone.lift/100*weight;
   /* 【v907】青の成分だけを落とす段。夜だけ効かせるのは他と同じ。 */
   const blue=1+(groundTone.blue/100-1)*weight;
-  const bluePrefix=(photoToneSvgFilterSupported&&updateGroundBlueMatrix(blue))?"url(#groundBlueDesatFilter) ":"";
+  const bluePrefix=((photoToneSvgFilterSupported||!photoToneCanvasFilterSupported)&&updateGroundBlueMatrix(blue))?"url(#groundBlueDesatFilter) ":"";
   const gain=brightness*contrast;
   const offset=.5*(1-contrast)+lift;
   if(!bluePrefix&&Math.abs(gain-1)<1e-4&&Math.abs(offset)<1e-4&&Math.abs(saturate-1)<1e-4)return "none";
   const contrastCss=1-2*offset;
-  if(!photoToneCanvasFilterSupported||!(contrastCss>.02&&contrastCss<20)||!(gain>0))return "none";
+  if(!(contrastCss>.02&&contrastCss<20)||!(gain>0))return "none";   /* 【v1409】filter の無いブラウザでも、3Dへ渡すために作る（2Dの ctx.filter は無視されるだけ） */
   return `${bluePrefix}saturate(${saturate.toFixed(4)}) brightness(${(gain/contrastCss).toFixed(5)}) contrast(${contrastCss.toFixed(5)})`;
 }
 /* 【v1102】上の groundToneFilter を**逆に**たどる。
@@ -30895,7 +30898,7 @@ function groundToneCompensateRGB(rgb,dayFactor){
   const lift=groundTone.lift/100*weight;
   const blue=1+(groundTone.blue/100-1)*weight;
   const gain=brightness*contrast,offset=.5*(1-contrast)+lift,contrastCss=1-2*offset;
-  if(!photoToneCanvasFilterSupported||!(contrastCss>.02&&contrastCss<20)||!(gain>0))return rgb;
+  if(!(contrastCss>.02&&contrastCss<20)||!(gain>0))return rgb;
   const bright=gain/contrastCss;
   if(!(bright>.001))return rgb;
   /* ① コントラストを戻す ② 明るさを戻す */
@@ -30909,7 +30912,7 @@ function groundToneCompensateRGB(rgb,dayFactor){
   }
   /* ④ 青を落とす段を戻す。B' = k*.2126R + k*.7152G + (s+k*.0722)B を B について解く。 */
   const blueS=clamp(blue,0,1);
-  if(photoToneSvgFilterSupported&&el.groundBlueDesatMatrix&&blueS<.999){
+  if((photoToneSvgFilterSupported||!photoToneCanvasFilterSupported)&&el.groundBlueDesatMatrix&&blueS<.999){
     const blueK=1-blueS,denominator=blueS+blueK*.0722;
     if(denominator>1e-4)b=(b-blueK*(.2126*r+.7152*g))/denominator;
   }
@@ -64486,11 +64489,11 @@ function walk3dPhotoParse1359(buf){
   const idx16=new Uint16Array(buf,o,ni);o+=ni*2;if(o%4)o+=4-o%4;
   const table=new Uint32Array(buf.slice(o,o+np*20));o+=np*20;
   const lens=new Uint32Array(buf.slice(o,o+nimg*4));o+=nimg*4;
-  const imgs=[];for(let i=0;i<nimg;i++){imgs.push(new Blob([new Uint8Array(buf,o,lens[i])],{type:"image/jpeg"}));o+=lens[i];}
+  let px=0;const imgs=[];for(let i=0;i<nimg;i++){const u=new Uint8Array(buf,o,lens[i]);px+=jpgPx1409(u);imgs.push(new Blob([u],{type:"image/jpeg"}));o+=lens[i];}
   const idx=new Uint32Array(ni);
   for(let p=0;p<np;p++){const v0=table[p*5],i0=table[p*5+2],ic=table[p*5+3];for(let k=0;k<ic;k++)idx[i0+k]=idx16[i0+k]+v0;}
   const e=new Int16Array(buf,vOff,nv),n=new Int16Array(buf,vOff+nv*2,nv),a=new Uint16Array(buf,vOff+nv*4,nv);
-  return {unit,alt0,nv,ni,np,table,imgs,idx,e,n,a,vbytes:new Uint8Array(buf,vOff,nv*10)};
+  return {px,unit,alt0,nv,ni,np,table,imgs,idx,e,n,a,vbytes:new Uint8Array(buf,vOff,nv*10)};
 }
 /* 【v1408】html を直接開くと（file://）、ブラウザは fetch で隣のファイルを読ませない。<script> なら読めるので、
    同じデータを文字にした photo3d/<名前>.js（作るのは PC版試作_計算部品/pm3d_to_js.py）を読む。中身は pm3dPart1408(名前,番号,個数,文字) の並び。 */
@@ -64537,33 +64540,61 @@ function walk3dPhotoLoad1359(m){
   return null;
 }
 /* GLの資源（頂点・番号・写真）。写真は全部そろってから描く（読み込み中に穴あきで見せない）。 */
+/* 【v1409】姫路城の写真は、そのままだと画像メモリーを約650MB使い、スマホではページごと落ちる。
+   スマホでは1つ160MB・合計240MBまでに収まるよう写真を縮める（画面は800×1200なので見た目の差は小さい）。PCは今までどおり元の大きさ。 */
+function jpgPx1409(u){
+  for(let i=2;i+9<u.length;){if(u[i]!==255){i++;continue;}const k=u[i+1];if(k===255){i++;continue;}
+    if(k>=0xc0&&k<=0xcf&&k!==0xc4&&k!==0xc8&&k!==0xcc)return (u[i+5]*256+u[i+6])*(u[i+7]*256+u[i+8]);i+=2+u[i+2]*256+u[i+3];}
+  return 512*512;
+}
+function photoPlan1409(g,d){
+  const full=d.px*4*4/3/1e6;if(!phone1409)return {scale:1,mb:full};
+  let used=0;for(const k in g.photoRes)used+=g.photoRes[k].mb||0;
+  const cap=Math.max(60,Math.min(160,240-used))/2**Math.min(3,glLost1409),scale=Math.min(1,Math.sqrt(cap/full));
+  return {scale,mb:full*scale*scale};
+}
+function photoDrop1409(gl,g,m){
+  const r=g.photoRes&&g.photoRes[m.key];if(!r||!r.ready)return;
+  for(const t of r.tex)if(t)gl.deleteTexture(t);
+  for(const b of r.buf)gl.deleteBuffer(b);gl.deleteVertexArray(r.vao);if(r.water1382)gl.deleteVertexArray(r.water1382.vao);delete g.photoRes[m.key];
+}
+/* 縮めた写真（台紙は使い回す）。縮めないときはそのまま */
+function photoShrink1409(bmp,k){
+  if(k>=1)return bmp;
+  const w=Math.max(2,Math.round(bmp.width*k)),h=Math.max(2,Math.round(bmp.height*k)),c=photoShrink1409.c||(photoShrink1409.c=document.createElement("canvas"));
+  c.width=w;c.height=h;const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(bmp,0,0,w,h);return c;
+}
 function walk3dPhotoRes1359(gl,g,m){
   g.photoRes=g.photoRes||{};
   let r=g.photoRes[m.key];if(r)return r.ready?r:null;
   const d=walk3dPhotoLoad1359(m);if(!d)return null;
-  r=g.photoRes[m.key]={ready:false,tex:new Array(d.imgs.length).fill(null)};
+  const plan=photoPlan1409(g,d);r=g.photoRes[m.key]={ready:false,tex:new Array(d.imgs.length).fill(null),mb:plan.mb,scale:plan.scale,bad:0};
   const p=g.photo,vao=gl.createVertexArray();gl.bindVertexArray(vao);
   const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,d.vbytes,gl.STATIC_DRAW);
   const at=(name,size,type,norm,off)=>{const l=gl.getAttribLocation(p.p,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,type,norm,0,off);};
   at("aE",1,gl.SHORT,false,0);at("aN",1,gl.SHORT,false,d.nv*2);at("aA",1,gl.UNSIGNED_SHORT,false,d.nv*4);at("aUV",2,gl.UNSIGNED_SHORT,true,d.nv*6);
   const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,d.idx,gl.STATIC_DRAW);
-  gl.bindVertexArray(null);r.vao=vao;
+  gl.bindVertexArray(null);r.vao=vao;r.buf=[vb,ib];
   const ext=gl.getExtension("EXT_texture_filter_anisotropic"),aniso=ext?Math.min(8,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)):0;
   let left=d.imgs.length;
-  d.imgs.forEach((blob,i)=>{
+  let next1409=0;
+  const load1409=i=>{
+    const blob=d.imgs[i];
     createImageBitmap(blob).then(bmp=>{
       if(walk3dState1334().gl!==gl)return;
       const t=gl.createTexture();gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,t);
       gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
-      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,bmp);gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,photoShrink1409(bmp,plan.scale));gl.generateMipmap(gl.TEXTURE_2D);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
       gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
       if(aniso)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,aniso);
       gl.activeTexture(gl.TEXTURE0);bmp.close&&bmp.close();r.tex[i]=t;
-    }).catch(err=>{console.warn("写真の3D模型の写真",m.key,i,err);}).finally(()=>{
+    }).catch(err=>{r.bad++;console.warn("写真の3D模型の写真",m.key,i,err);}).finally(()=>{
       left--;if(left===0){r.ready=true;walk3dPhotoRedraw1359();}
+      else if(phone1409&&next1409<d.imgs.length&&walk3dState1334().gl===gl)load1409(next1409++);
     });
-  });
+  };
+  for(const n=phone1409?Math.min(4,d.imgs.length):d.imgs.length;next1409<n;)load1409(next1409++);   /* スマホは4枚ずつ、PCは今までどおり一度に */
   return null;
 }
 /* 地面を下げる量の表：2m の升ごとに模型の頂点のいちばん低い海抜。升の値は半径3升（6m）の中の最小（地面の網の間隔ぶんの余裕）。
@@ -65150,7 +65181,7 @@ function walk3dPhotoDraw1358(gl,g,mesh,common,dayF){
   if(!g.photo||!WALK3D_PHOTO_MODELS1358.length)return;
   let set=false;const L=g.photo.L;
   for(const m of WALK3D_PHOTO_MODELS1358){
-    if(!m.on())continue;
+    if(!m.on()){if(phone1409)photoDrop1409(gl,g,m);continue;}
     const r=walk3dPhotoRes1359(gl,g,m);if(!r)continue;
     const o=walk3dPhotoOff1359(m,mesh);if(Math.hypot(o[0],o[1])>60000||photoMirrorSkip1383(m,o))continue;
     if(!set){
@@ -66110,7 +66141,7 @@ void main(){
     const l=gl.getAttribLocation(prog.p,"aPos");gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);return v;};
   progs.skyVao=quad(progs.sky);
   progs.skyTex=gl.createTexture();
-  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();const s2=walk3dState1334();s2.mesh=null;s2.gl=null;s2.progs=null;});
+  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();glLost1409++;const s2=walk3dState1334();s2.mesh=null;s2.gl=null;s2.progs=null;});
   st.gl=gl;st.canvas=canvas;st.progs=progs;
   return progs;
 }
@@ -66139,7 +66170,7 @@ function walk3dPhotoTone1334(s){
   const tone=photoToneTransform(clamp(s.twilight,0,1));
   if(Math.abs(tone.gain-1)<1e-4&&Math.abs(tone.offset)<1e-4&&Math.abs(tone.saturate-1)<1e-4)return {on:false};
   const contrastCss=1-2*tone.offset;
-  if(!(photoToneCanvasFilterSupported&&contrastCss>.02&&contrastCss<20&&tone.gain>0))return null;   /* 画素を直接書き換える経路は扱わない */
+  if(!(contrastCss>.02&&contrastCss<20&&tone.gain>0))return null;   /* 【v1409】filter の無いブラウザ（iPhone）でも、3Dはシェーダーで同じ計算をするので描ける */
   return {on:true,SATM:walk3dSatMat1334(+tone.saturate.toFixed(4)),bri:+(tone.gain/contrastCss).toFixed(5),con:+contrastCss.toFixed(5)};
 }
 
@@ -67237,6 +67268,13 @@ async function hbPlaceOk1402(){
   for(const n of ["pointerdown","mousedown","touchstart","dblclick"])q("hanabiBar1402").addEventListener(n,e=>e.stopPropagation());
   hbUi1402();
 })();
+
+/* 【v1409】「スマホで開く.bat」で開いたときだけ、3Dが動いているかをPCの黒い画面に知らせる（場所・設定は送らない） */
+window.phoneReport1409=()=>{
+  const st=walk3dState1334(),g=st.progs,ph={};for(const m of WALK3D_PHOTO_MODELS1358)if(m.on()){const r=g&&g.photoRes&&g.photoRes[m.key];ph[m.key]=m.error||(r?(r.ready?"表示":"読込中")+" 縮小"+Math.round(r.scale*100)+"% "+Math.round(r.mb)+"MB 失敗"+r.bad:"読込中");}
+  return {版:APP_VERSION,移動3D:st.frames||0,移動ms:Math.round(st.lastMs||0),静止3D:st.nearFrames||0,静止ms:Math.round(st.nearMs||0),使えない理由:st.nearUsed?"":st.nearWhy||"",移動で外れた:st.fallbacks,エラー:st.lastError||"",GPU切れ:glLost1409,
+    写真:ph,花火:hb1402.frames,花火ms:Math.round(hb1402.ms||0),花火エラー:hb1402.err||""};
+};
 
 /* ---------- 【v1406】PC版の全画面 ---------- */
 function pcFsLayout1406(){
