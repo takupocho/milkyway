@@ -10936,7 +10936,9 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1409-light";
+const APP_VERSION="1410-light";
+var photoAtlasOn1410=(()=>{try{return localStorage.getItem("starchasePhotoAtlas1410")!=="0";}catch(e){return true;}})();
+var cam1410=null,fence1410=null,gpu1410={ms:0,slow:0,level:0,skip:0,tri:0,draws:0,hold:0};
 /* 【v1409】スマホ・タブレット（指で操作する端末）。写真の3Dの画像メモリーを抑えるかどうかに使う */
 var phone1409=(()=>{try{return matchMedia("(pointer:coarse)").matches&&!matchMedia("(any-pointer:fine)").matches||/iPhone|iPad|Android/.test(navigator.userAgent);}catch(e){return false;}})();
 var glLost1409=0;
@@ -64489,11 +64491,11 @@ function walk3dPhotoParse1359(buf){
   const idx16=new Uint16Array(buf,o,ni);o+=ni*2;if(o%4)o+=4-o%4;
   const table=new Uint32Array(buf.slice(o,o+np*20));o+=np*20;
   const lens=new Uint32Array(buf.slice(o,o+nimg*4));o+=nimg*4;
-  let px=0;const imgs=[];for(let i=0;i<nimg;i++){const u=new Uint8Array(buf,o,lens[i]);px+=jpgPx1409(u);imgs.push(new Blob([u],{type:"image/jpeg"}));o+=lens[i];}
+  let px=0;const dims=[],imgs=[];for(let i=0;i<nimg;i++){const u=new Uint8Array(buf,o,lens[i]);{const q=jpgPx1409(u);dims.push(q);px+=q[0]*q[1];}imgs.push(new Blob([u],{type:"image/jpeg"}));o+=lens[i];}
   const idx=new Uint32Array(ni);
   for(let p=0;p<np;p++){const v0=table[p*5],i0=table[p*5+2],ic=table[p*5+3];for(let k=0;k<ic;k++)idx[i0+k]=idx16[i0+k]+v0;}
   const e=new Int16Array(buf,vOff,nv),n=new Int16Array(buf,vOff+nv*2,nv),a=new Uint16Array(buf,vOff+nv*4,nv);
-  return {px,unit,alt0,nv,ni,np,table,imgs,idx,e,n,a,vbytes:new Uint8Array(buf,vOff,nv*10)};
+  return {px,dims,unit,alt0,nv,ni,np,table,imgs,idx,e,n,a,vbytes:new Uint8Array(buf,vOff,nv*10)};
 }
 /* 【v1408】html を直接開くと（file://）、ブラウザは fetch で隣のファイルを読ませない。<script> なら読めるので、
    同じデータを文字にした photo3d/<名前>.js（作るのは PC版試作_計算部品/pm3d_to_js.py）を読む。中身は pm3dPart1408(名前,番号,個数,文字) の並び。 */
@@ -64544,8 +64546,8 @@ function walk3dPhotoLoad1359(m){
    スマホでは1つ160MB・合計240MBまでに収まるよう写真を縮める（画面は800×1200なので見た目の差は小さい）。PCは今までどおり元の大きさ。 */
 function jpgPx1409(u){
   for(let i=2;i+9<u.length;){if(u[i]!==255){i++;continue;}const k=u[i+1];if(k===255){i++;continue;}
-    if(k>=0xc0&&k<=0xcf&&k!==0xc4&&k!==0xc8&&k!==0xcc)return (u[i+5]*256+u[i+6])*(u[i+7]*256+u[i+8]);i+=2+u[i+2]*256+u[i+3];}
-  return 512*512;
+    if(k>=0xc0&&k<=0xcf&&k!==0xc4&&k!==0xc8&&k!==0xcc)return [u[i+7]*256+u[i+8],u[i+5]*256+u[i+6]];i+=2+u[i+2]*256+u[i+3];}
+  return [512,512];
 }
 function photoPlan1409(g,d){
   const full=d.px*4*4/3/1e6;if(!phone1409)return {scale:1,mb:full};
@@ -64564,10 +64566,137 @@ function photoShrink1409(bmp,k){
   const w=Math.max(2,Math.round(bmp.width*k)),h=Math.max(2,Math.round(bmp.height*k)),c=photoShrink1409.c||(photoShrink1409.c=document.createElement("canvas"));
   c.width=w;c.height=h;const x=c.getContext("2d");x.imageSmoothingQuality="high";x.drawImage(bmp,0,0,w,h);return c;
 }
+/* ═════ 【v1410】スマホの写真の3D ═════
+   姫路城は写真797枚・三角形207万枚で、1コマに本体・映り込み・花火の型と何度も描く。GPUに仕事がたまり、快適に動く→固まる、を繰り返していた。
+   ・写真を2048×2048の板にまとめ、描く回数を減らす（写真のまわりに8画素の余白をつけて、隣の写真がにじまないようにする）。
+   ・25mほどの部品ごとに画面に入るかを調べ、見えない部品と足元の地形の区画は描かない。
+   ・前のコマをGPUが描き終えるまで、次を送らない（たまって固まるのを防ぐ）。PCは今までどおり。 */
+const ATLAS1410=2048,GUT1410=8;
+function atlasPlace1410(size,ids){   /* 背の高い順に棚へ並べる。入らなければ null */
+  const at=[],A=ATLAS1410;let x=0,y=0,h=0;
+  for(const i of ids.slice().sort((a,b)=>size[b][1]-size[a][1]||size[b][0]-size[a][0])){
+    const w=size[i][0]+2*GUT1410,k=size[i][1]+2*GUT1410;if(x+w>A){x=0;y+=h;h=0;}if(w>A||y+k>A)return null;
+    at.push([i,x+GUT1410,y+GUT1410]);x+=w;h=Math.max(h,k);
+  }
+  return at;
+}
+function atlasPlan1410(d,scale,order){
+  const size=d.dims.map(q=>q.map(v=>Math.max(2,Math.round(v*scale)))),out=[];let i=0;
+  while(i<order.length){
+    let n=0,area=0;while(i+n<order.length&&area<ATLAS1410*ATLAS1410){const q=size[order[i+n]];area+=(q[0]+2*GUT1410)*(q[1]+2*GUT1410);n++;}
+    let at=null;while(n>1&&!(at=atlasPlace1410(size,order.slice(i,i+n))))n-=Math.max(1,n>>5);
+    if(!at)at=atlasPlace1410(size,order.slice(i,i+n));if(!at)throw new Error("写真をまとめられません");
+    out.push(at);i+=n;
+  }
+  return {size,out};
+}
+function photoAtlasRes1410(gl,g,m,d){
+  const T=d.table,U=d.unit,parts=[],byImg=d.imgs.map(()=>[]);
+  for(let p=0;p<d.np;p++){
+    let a=1e9,b=-1e9,c=1e9,e=-1e9,f=1e9,h=-1e9;
+    for(let i=T[p*5],z=i+T[p*5+1];i<z;i++){const x=d.e[i],y=d.n[i],q=d.a[i];if(x<a)a=x;if(x>b)b=x;if(y<c)c=y;if(y>e)e=y;if(q<f)f=q;if(q>h)h=q;}
+    const z0=d.alt0+f*.01,z1=d.alt0+h*.01;
+    parts.push({p,x:(a+b)/2*U,y:(c+e)/2*U,z:(z0+z1)/2,top:z1,r:Math.hypot((b-a)*U,(e-c)*U,z1-z0)/2});byImg[T[p*5+4]].push(parts[p]);
+  }
+  /* 近い部品どうしが同じ板に入り、続けて描けるように並べる */
+  const mor=i=>{const q=byImg[i][0];if(!q)return 0;const x=(q.x+32768)/30|0,y=(q.y+32768)/30|0;let v=0;for(let k=0;k<12;k++)v+=((x>>k&1)+(y>>k&1)*2)*4**k;return v;};
+  const key=d.imgs.map((_,i)=>mor(i)),order=d.imgs.map((_,i)=>i).filter(i=>byImg[i].length).sort((a,b)=>key[a]-key[b]);
+  let used=0;for(const k in g.photoRes)used+=g.photoRes[k].mb||0;
+  const one=ATLAS1410*ATLAS1410*4*4/3/1e6,cap=Math.max(1,Math.floor(Math.max(60,Math.min(180,270-used))/2**Math.min(3,glLost1409)/one));
+  let scale=1,plan=atlasPlan1410(d,1,order);
+  if(plan.out.length>cap){let lo=.05,hi=1;for(let k=0;k<9;k++){const c=(lo+hi)/2,q=atlasPlan1410(d,c,order);if(q.out.length<=cap){lo=c;scale=c;plan=q;}else hi=c;}if(plan.out.length>cap){scale=lo;plan=atlasPlan1410(d,lo,order);}}
+  const r=g.photoRes[m.key]={ready:false,tex:new Array(plan.out.length).fill(null),mb:plan.out.length*one,scale,bad:0,parts:[]};
+  /* 写真の位置と三角形の番号を、板に合わせて作り直す */
+  const vb8=new Uint8Array(d.vbytes),uv=new Uint16Array(vb8.buffer,d.nv*6,d.nv*2),idx=new Uint32Array(d.ni),A=ATLAS1410;let o=0;
+  plan.out.forEach((at,ai)=>{
+    const pos=new Map(at.map(q=>[q[0],q]));
+    for(const i of order){const q=pos.get(i);if(!q)continue;const [w,h]=plan.size[i];
+      for(const P of byImg[i]){
+        const v0=T[P.p*5],vn=T[P.p*5+1],i0=T[P.p*5+2],ic=T[P.p*5+3];
+        for(let k=v0;k<v0+vn;k++){uv[k*2]=Math.round((q[1]*65535+uv[k*2]*w)/A);uv[k*2+1]=Math.round((q[2]*65535+uv[k*2+1]*h)/A);}
+        idx.set(d.idx.subarray(i0,i0+ic),o);P.tex=ai;P.start=o;P.count=ic;o+=ic;r.parts.push(P);
+      }}
+  });
+  const vao=gl.createVertexArray(),vb=gl.createBuffer(),ib=gl.createBuffer();gl.bindVertexArray(vao);
+  gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,vb8,gl.STATIC_DRAW);
+  const va=(name,size,type,norm,off)=>{const l=gl.getAttribLocation(g.photo.p,name);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,type,norm,0,off);};
+  va("aE",1,gl.SHORT,false,0);va("aN",1,gl.SHORT,false,d.nv*2);va("aA",1,gl.UNSIGNED_SHORT,false,d.nv*4);va("aUV",2,gl.UNSIGNED_SHORT,true,d.nv*6);
+  gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);gl.bindVertexArray(null);r.vao=vao;r.buf=[vb,ib];
+  (async()=>{
+    const c=document.createElement("canvas");c.width=c.height=A;const x=c.getContext("2d",{alpha:false});x.imageSmoothingQuality="high";
+    const ext=gl.getExtension("EXT_texture_filter_anisotropic"),alive=()=>walk3dState1334().gl===gl&&g.photoRes[m.key]===r;
+    for(let ai=0;ai<plan.out.length;ai++){
+      x.fillStyle="#777";x.fillRect(0,0,A,A);const at=plan.out[ai];let next=0;
+      const work=async()=>{while(next<at.length){const [i,X,Y]=at[next++],[w,h]=plan.size[i];
+        try{const b=await createImageBitmap(d.imgs[i]),G=GUT1410;x.drawImage(b,X-G,Y-G,w+2*G,h+2*G);x.drawImage(b,X,Y,w,h);b.close&&b.close();}catch(e){r.bad++;}}};
+      await Promise.all([work(),work(),work(),work()]);
+      if(!alive()){c.width=c.height=1;return;}
+      const t=gl.createTexture();gl.activeTexture(gl.TEXTURE12);gl.bindTexture(gl.TEXTURE_2D,t);
+      gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL,false);gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL,false);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAX_LEVEL,4);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,c);gl.generateMipmap(gl.TEXTURE_2D);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);
+      if(ext)gl.texParameterf(gl.TEXTURE_2D,ext.TEXTURE_MAX_ANISOTROPY_EXT,Math.min(4,gl.getParameter(ext.MAX_TEXTURE_MAX_ANISOTROPY_EXT)));
+      gl.activeTexture(gl.TEXTURE0);r.tex[ai]=t;
+    }
+    c.width=c.height=1;r.ready=true;walk3dPhotoRedraw1359();
+  })().catch(e=>{m.error=String(e&&e.message||e);console.warn("写真の3D模型",m.key,m.error);});
+  return null;
+}
+/* 球（中心 x,y,z は網の座標、半径 r）が画面に入りうるか。遠い物・判断できないときは true */
+function seen1410(x,y,z,r){
+  const c=cam1410;if(!c)return true;
+  if(c.mirror!==null)z=c.mirror-Math.max(z-c.mirror,0);
+  const dx=x-c.eye[0],dy=y-c.eye[1],q=dx*dx+dy*dy;if(q>4e8)return true;
+  r+=3+q*1e-6;const dz=z-c.eye[2]-q/14866667,f=dx*c.F[0]+dy*c.F[1]+dz*c.F[2];if(f<-r)return false;
+  return Math.abs(dx*c.R[0]+dy*c.R[1])*c.focal<=f*c.W/2+r*c.kx&&Math.abs(dx*c.U[0]+dy*c.U[1]+dz*c.U[2])*c.focal<=f*c.H/2+r*c.ky;
+}
+/* 見える範囲だけを、続いている所はまとめて描く */
+function drawSeen1410(gl,list,ox,oy,pad,bind){
+  let s0=-1,n=0,tex=-1;const top=cam1410&&cam1410.mirror!==null?cam1410.mirror:-Infinity;
+  const go=()=>{if(n){gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,s0*4);gpu1410.draws++;gpu1410.tri+=n/3;}n=0;};
+  for(const p of list){
+    if(p.top<top||!seen1410(ox+p.x,oy+p.y,p.z,p.r+pad))continue;
+    if(n&&p.start===s0+n&&p.tex===tex){n+=p.count;continue;}
+    go();if(bind&&p.tex!==tex)bind(p.tex);tex=p.tex;s0=p.start;n=p.count;
+  }
+  go();
+}
+/* 足元の10m格子（三角形56万枚）を250m四方の区画に並べ替える */
+function nearBlocks1410(v,idx){
+  const B=250,map=new Map();
+  for(let i=0;i<idx.length;i+=6){const k=idx[i]*5,key=(Math.floor(v[k]/B)+50)*100+Math.floor(v[k+1]/B)+50;let a=map.get(key);if(!a)map.set(key,a=[]);a.push(i);}
+  const out=new Uint32Array(idx.length),list=[];let o=0;
+  for(const a of map.values()){
+    const st=o;let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z0=1e9,z1=-1e9;
+    for(const i of a)for(let j=0;j<6;j++){const q=idx[i+j],k=q*5,x=v[k],y=v[k+1],z=v[k+2];out[o++]=q;if(x<x0)x0=x;if(x>x1)x1=x;if(y<y0)y0=y;if(y>y1)y1=y;if(z<z0)z0=z;if(z>z1)z1=z;}
+    list.push({x:(x0+x1)/2,y:(y0+y1)/2,z:(z0+z1)/2,top:Infinity,r:Math.hypot(x1-x0,y1-y0,z1-z0)/2,start:st,count:o-st,tex:0});
+  }
+  return {idx:out,list};
+}
+/* 描き終えた時刻を、コマの合間にも調べる（次のコマまで待つと、実際より長く見えてしまう） */
+function fencePoll1410(f){
+  if(f.done||fence1410!==f)return;clearTimeout(f.timer);
+  try{if(f.gl.isContextLost()||f.gl.getSyncParameter(f.s,f.gl.SYNC_STATUS)===f.gl.SIGNALED){f.done=performance.now();return;}}catch(e){f.done=performance.now();return;}
+  f.timer=setTimeout(()=>fencePoll1410(f),3);
+}
+/* 前のコマをGPUがまだ描いているか */
+function gpuBusy1410(){
+  const f=fence1410;if(!f)return false;const now=performance.now();
+  if(!f.done)fencePoll1410(f);
+  if(!f.done&&now-f.at<400)return true;
+  clearTimeout(f.timer);try{f.gl.deleteSync(f.s);}catch(e){}
+  fence1410=null;const ms=(f.done||now)-f.at;gpu1410.ms=gpu1410.ms*.8+ms*.2;
+  /* それでも間に合わないときだけ、動いている間の写真の模型の映り込みを減らす（止めれば元どおり） */
+  if(ms>45){if(++gpu1410.slow>=4){gpu1410.slow=0;gpu1410.level=Math.min(2,gpu1410.level+1);}}else gpu1410.slow=0;
+  return false;
+}
+function fenceSet1410(gl){if(fence1410)return;try{const s=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0);gl.flush();fence1410={gl,s,at:performance.now(),done:0,timer:0};fencePoll1410(fence1410);}catch(e){}}
 function walk3dPhotoRes1359(gl,g,m){
   g.photoRes=g.photoRes||{};
   let r=g.photoRes[m.key];if(r)return r.ready?r:null;
   const d=walk3dPhotoLoad1359(m);if(!d)return null;
+  if(phone1409&&photoAtlasOn1410&&!m.noAtlas1410){try{return photoAtlasRes1410(gl,g,m,d);}catch(e){m.noAtlas1410=true;delete g.photoRes[m.key];walk3dState1334().lastError="写真のまとめ: "+String(e&&e.message||e);}}
   const plan=photoPlan1409(g,d);r=g.photoRes[m.key]={ready:false,tex:new Array(d.imgs.length).fill(null),mb:plan.mb,scale:plan.scale,bad:0};
   const p=g.photo,vao=gl.createVertexArray();gl.bindVertexArray(vao);
   const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,d.vbytes,gl.STATIC_DRAW);
@@ -65192,6 +65321,7 @@ function walk3dPhotoDraw1358(gl,g,mesh,common,dayF){
     }
     const d=m.dec;gl.uniform4f(L.uPOff,o[0],o[1],d.unit,d.alt0);
     gl.bindVertexArray(r.vao);gl.activeTexture(gl.TEXTURE12);
+    if(r.parts){drawSeen1410(gl,r.parts,o[0],o[1],0,i=>gl.bindTexture(gl.TEXTURE_2D,r.tex[i]));continue;}   /* 【v1410】 */
     const T=d.table;
     for(let p=0;p<d.np;p++){const t=r.tex[T[p*5+4]];if(!t)continue;gl.bindTexture(gl.TEXTURE_2D,t);gl.drawElements(gl.TRIANGLES,T[p*5+3],gl.UNSIGNED_INT,T[p*5+2]*4);}
   }
@@ -65548,6 +65678,7 @@ async function walk3dPrepare1334(){
       if(!inside(ix,iy)||!inside(ix+1,iy)||!inside(ix,iy+1)||!inside(ix+1,iy+1))continue;
       const a=iy*G+ix,b=a+1,c=a+G,d=c+1;idx.push(a,b,d,a,d,c);
     }
+    if(phone1409&&photoAtlasOn1410){const q=nearBlocks1410(v,idx);return {v,idx:q.idx,blocks:q.list};}   /* 【v1410】 */
     return {v,idx:new Uint32Array(idx)};
   })();
   await walk3dBreath1381();if(st.building!==key)return;
@@ -65682,7 +65813,7 @@ async function walk3dPrepare1334(){
   let merc0=null,mpt=1;
   if(o16){const [MX,MY]=photoMercatorTile(lat0,lon0,16);merc0=[MX-o16[0],MY-o16[1]];mpt=40075016.686*Math.cos(lat0*D2R)/65536;}
   st.mesh={key,lat0,lon0,mLat,mLon,near,groundAt,
-    nearVao:nearMesh?vao(g.terrain,nearMesh,5):null,detailVao:detailMesh?vao(g.terrain,detailMesh,5):null,rayVao:vao(g.terrain,rayMesh,5),
+    nearVao:nearMesh?vao(g.terrain,nearMesh,5):null,blocks1410:nearMesh&&nearMesh.blocks||null,detailVao:detailMesh?vao(g.terrain,detailMesh,5):null,rayVao:vao(g.terrain,rayMesh,5),
     roadVao:roads.idx.length?vao(g.line,roads,3):null,railVao:rails.idx.length?vao(g.line,rails,3):null,trailVao:trails.idx.length?vao(g.line,trails,3):null,
     photo,water,wide,merc0,mpt,o16:o16?o16.slice():null,photoVer:photoAtlas.version,tune:{day:photoTune.day,night:photoTune.night,haze:photoTune.haze,hazeRgb:photoTune.hazeRgb.slice()},
     counts:{detail:detailMesh?detailMesh.idx.length/3:0,near:nearMesh?nearMesh.idx.length/3:0,ray:rayMesh.idx.length/3,roads:roads.idx.length/3,rails:rails.idx.length/3},
@@ -66312,6 +66443,8 @@ function walk3dTryDraw1334(){
     const replay1381=driveLogReplayState1223;
     if(!replay3dOn1381&&(replay1381?.playing||replay1381?.follow))return walk3dNote1334("記録の再生中");   /* 【v1381】再生も3Dで描く */
     if(arActive)return walk3dNote1334("AR");
+    const pace1410=phone1409&&photoAtlasOn1410&&!replay3dCall1381&&!camActive1386();
+    if(pace1410&&st.last3d&&st.mesh&&gpuBusy1410()){gpu1410.skip++;gpu1410.hold=performance.now();powerGate.last=0;return true;}   /* 【v1410】描き終えるまで、今の絵のまま待つ */
     const sky=st.sky,mesh=st.mesh;
     if(!sky)return walk3dNote1334("空の控えなし");
     if(!mesh)return walk3dNote1334(st.building?"網を作成中":"網なし");
@@ -66337,6 +66470,7 @@ function walk3dTryDraw1334(){
     if(walkForward!==0||walkStrafe!==0){walk3dAtlasAhead1345(lat,lon,az,speed1335);walk3dPhotoSync1345(mesh);}
     else if(replay3dCall1381)walk3dPhotoSync1345(mesh);
     const drawn1381=walk3dDrawCore1340(null,{sky,mesh,ex,ey,W,H,az,alt,lat,lon});
+    gpu1410.hold=0;if(pace1410&&drawn1381)fenceSet1410(st.gl);
     if(drawn1381&&replay1381)try{state.lat=lat;state.lon=lon;replay3dOverlay1381(W,H);}catch(e){st.lastError="軌跡: "+String(e&&e.message||e);}   /* 【v1381】 */
     return drawn1381;
   }catch(e){
@@ -66378,6 +66512,8 @@ function walk3dDrawCore1340(near,o){
     const F=[Math.cos(B)*Math.sin(A),Math.cos(B)*Math.cos(A),Math.sin(B)],R=[Math.cos(A),-Math.sin(A),0];
     const U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]];
     const focal=(W/2)/Math.tan(state.fovH/2*D2R),sx=focal/(W/2),sy=focal/(H/2);
+    if(phone1409){cam1410={eye,F,R,U,focal,W,H,kx:Math.hypot(focal,W/2),ky:Math.hypot(focal,H/2),mirror:null};gpu1410.tri=0;gpu1410.draws=0;if(near)gpu1410.level=0;}   /* 【v1410】 */
+    const lv1410=phone1409&&!near?gpu1410.level:0;
     const n=.3,f=300000,K=(f+n)/(f-n),Kb=-2*f*n/(f-n);
     const vp=new Float32Array([R[0]*sx,U[0]*sy,F[0]*K,F[0], R[1]*sx,U[1]*sy,F[1]*K,F[1], R[2]*sx,U[2]*sy,F[2]*K,F[2], 0,0,Kb,0]);
     const night=clamp(1-state.twilight,0,1),scrA=(arActive||near)?0:.25*night;   /* 【v1340】止まった絵では本体が最後に画面全体へ掛ける */
@@ -66469,7 +66605,7 @@ function walk3dDrawCore1340(near,o){
     }
     const drawTerrain=(nearOnly)=>{
       if(mesh.detailVao){gl.uniform1f(L.uDepthMul,.9997);gl.bindVertexArray(mesh.detailVao.vao);gl.drawElements(gl.TRIANGLES,mesh.detailVao.count,gl.UNSIGNED_INT,0);}   /* 【v1341】局所高精細（粗い面より少し手前に置く） */
-      if(mesh.nearVao){gl.uniform1f(L.uDepthMul,1);gl.bindVertexArray(mesh.nearVao.vao);gl.drawElements(gl.TRIANGLES,mesh.nearVao.count,gl.UNSIGNED_INT,0);}
+      if(mesh.nearVao){gl.uniform1f(L.uDepthMul,1);gl.bindVertexArray(mesh.nearVao.vao);if(mesh.blocks1410)drawSeen1410(gl,mesh.blocks1410,0,0,40,null);else gl.drawElements(gl.TRIANGLES,mesh.nearVao.count,gl.UNSIGNED_INT,0);}
       if(nearOnly)return;
       gl.uniform1f(L.uFjMode,1);gl.uniform1f(L.uDepthMul,1.0005);gl.bindVertexArray(mesh.rayVao.vao);gl.drawElements(gl.TRIANGLES,mesh.rayVao.count,gl.UNSIGNED_INT,0);
       if(mesh.fujiVao){gl.uniform1f(L.uFjMode,2);gl.bindVertexArray(mesh.fujiVao.vao);gl.drawElements(gl.TRIANGLES,mesh.fujiVao.count,gl.UNSIGNED_INT,0);if(near)st.nearFuji1379=true;}
@@ -66534,7 +66670,7 @@ function walk3dDrawCore1340(near,o){
     /* 【v1335】鏡像の絵（本体の reflectionCanvas の「山」と「KMZ」の段）を先に別の板へ描く。
        板0 = (プリマルチの色, 空の映り込みが残る割合)、板1.r = 濃さ。水面の画素がこれを読んで、空の映り込みと重ねる。 */
     gl.uniform1f(L.uRefOn,0);
-    const mainPlane1383=Math.min(reflectionPlaneM1380(),eye[2]-.05),photoMir1383=!near||near.full;
+    const mainPlane1383=Math.min(reflectionPlaneM1380(),eye[2]-.05),photoMir1383=(!near||near.full)&&lv1410<2;
     const cull1383={ex:eye[0],ey:eye[1],fx:Math.sin(A),fy:Math.cos(A),half:Math.abs(alt)>50?Math.PI:Math.atan(Math.hypot(W,H)/2/focal)*1.25+.1};
     const mirrorPass1383=(plane,clip)=>{   /* 【v1383】水面の高さ plane で折り返した鏡像を作る */
       gl.useProgram(g.terrain.p);gl.uniform1f(L.uWz,plane);gl.uniform1f(L.uRefOn,0);gl.uniform1f(L.uPWOn,0);gl.uniform2f(L.uPWOff,0,0);gl.uniform1f(L.uPMir,photoMir1383?PHOTO_MIRROR_KM1383*1000-500:0);
@@ -66547,8 +66683,9 @@ function walk3dDrawCore1340(near,o){
         gl.viewport(0,0,W,H);
         gl.clearBufferfv(gl.COLOR,0,[0,0,0,1]);gl.clearBufferfv(gl.COLOR,1,[0,0,0,0]);gl.clearBufferfi(gl.DEPTH_STENCIL,0,1,0);
         gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.ONE,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE_MINUS_SRC_ALPHA);
-        gl.uniform1f(L.uMirClip,clip||0);gl.uniform1f(L.uMirror,1);drawTerrain();gl.uniform1f(L.uMirror,0);gl.uniform1f(L.uMirClip,0);
+        gl.uniform1f(L.uMirClip,clip||0);if(cam1410)cam1410.mirror=plane;gl.uniform1f(L.uMirror,1);drawTerrain();gl.uniform1f(L.uMirror,0);gl.uniform1f(L.uMirClip,0);
         if(photoMir1383)photoMirrorDraw1383(gl,g,mesh,common,dayF,plane,cull1383);
+        if(cam1410)cam1410.mirror=null;
         bdraw(true);   /* 橋の鏡像は KMZ より先（本体と同じ） */
         if(km){kmzSetup();kdraw(km.opaque,2,1);gl.depthMask(false);kdraw(km.clear,2,1);kdraw(km.glow,3,1);gl.depthMask(true);}
         ldraw(1);   /* 混ぜ方は鏡像の板と同じ（ldraw は混ぜ方を変えない） */
@@ -66560,7 +66697,7 @@ function walk3dDrawCore1340(near,o){
       }
     };
     if(reflect)mirrorPass1383(mainPlane1383);
-    const photoView1383=()=>({pass:reflect?mirrorPass1383:null,plane:mainPlane1383,eye,F,R,U,focal,W,H,max:near?4:2});
+    const photoView1383=()=>({pass:reflect?mirrorPass1383:null,plane:mainPlane1383,eye,F,R,U,focal,W,H,max:near?4:lv1410?0:2});
     gl.uniform1f(L.uMirror,0);drawTerrain(!!near&&!near.full);   /* 【v1353】止めた絵の遠景も3Dのときは奥の網も描く */
     /* 【v1358】写真の模型。【v1361】前進・ドラッグ中（!near）は道路・橋のあとに描く（下の bdraw の後）。道路の帯は奥行きを書かないので、
        模型の地面が道路より手前なら模型が上に描かれ、止めた絵（模型の所には道路・橋を重ねない）と同じ見え方になる。 */
@@ -67006,6 +67143,7 @@ function hbPre1402(gl,g,o){
   try{draw.terrain();draw.water();}catch(e){hb1402.err="水の型: "+String(e&&e.message||e);}
   gl.useProgram(g.terrain.p);gl.uniform1f(L.uFjMask,0);gl.bindVertexArray(null);
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);
+  if(near)gpu1410.hold=0;
   hb1402.view={lat,lon,eyeZ:eye[2],az,alt,focal,W,H};hb1402.depthOk=true;hb1402.sceneNew=true;hb1402.pre=(hb1402.pre||0)+1;
   if(!near){hb1402.coreAt=performance.now();hb1402.afterCore=true;}
 }
@@ -67161,6 +67299,7 @@ function hbTick1402(){
     if(hbUsable1402()){hbStop1402();return;}
     hbSndTick1402(t);
     if(t>hb1402.show.len+(hb1402.opt.loop?2.5:5)){if(hb1402.opt.loop){hbBegin1402();hb1402.start=performance.now();hb1402.lastT=-1;update();}else{hbStop1402();return;}}
+    if(phone1409&&(gpuBusy1410()||performance.now()-gpu1410.hold<250)&&t<=hb1402.show.len)return;   /* 【v1410】景色と向きがずれた花火を描かない */
     if(hb1402.afterCore&&performance.now()-hb1402.coreAt<14){hb1402.afterCore=false;return;}   /* 歩き・ドラッグ中は、景色を描いた直後に描き終えている */
     hbPaint1402();
   }catch(e){hb1402.err=String(e&&e.message||e);console.warn("[hanabi1402]",e);const m=hb1402.err;hbStop1402();showSkySearchPopup("花火を描けませんでした："+m.slice(0,60));}
@@ -67272,7 +67411,7 @@ async function hbPlaceOk1402(){
 /* 【v1409】「スマホで開く.bat」で開いたときだけ、3Dが動いているかをPCの黒い画面に知らせる（場所・設定は送らない） */
 window.phoneReport1409=()=>{
   const st=walk3dState1334(),g=st.progs,ph={};for(const m of WALK3D_PHOTO_MODELS1358)if(m.on()){const r=g&&g.photoRes&&g.photoRes[m.key];ph[m.key]=m.error||(r?(r.ready?"表示":"読込中")+" 縮小"+Math.round(r.scale*100)+"% "+Math.round(r.mb)+"MB 失敗"+r.bad:"読込中");}
-  return {版:APP_VERSION,移動3D:st.frames||0,移動ms:Math.round(st.lastMs||0),静止3D:st.nearFrames||0,静止ms:Math.round(st.nearMs||0),使えない理由:st.nearUsed?"":st.nearWhy||"",移動で外れた:st.fallbacks,エラー:st.lastError||"",GPU切れ:glLost1409,
+  return {版:APP_VERSION,移動3D:st.frames||0,移動ms:Math.round(st.lastMs||0),静止3D:st.nearFrames||0,静止ms:Math.round(st.nearMs||0),使えない理由:st.nearUsed?"":st.nearWhy||"",移動で外れた:st.fallbacks,エラー:st.lastError||"",GPU切れ:glLost1409,GPUms:Math.round(gpu1410.ms),待ち:gpu1410.skip,映り込み段:gpu1410.level,描いた回数:gpu1410.draws,三角形万:Math.round(gpu1410.tri/1e4),
     写真:ph,花火:hb1402.frames,花火ms:Math.round(hb1402.ms||0),花火エラー:hb1402.err||""};
 };
 
