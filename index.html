@@ -10947,7 +10947,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1414-light";
+const APP_VERSION="1415-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣"},big:["himeji","hakucho","nagoyama"],order:null,crash:null};
@@ -69739,8 +69739,12 @@ function walkActive(){
 }
 /* 位置を動かさない操作(向き・仰角・上昇)は地形データの作り直しが要らず、
    描き直すだけで済むので移動よりずっと軽い。 */
+/* 【v1415】「撮影場所の追加高さ」が残っていると、下げきってもその高さで止まり、床に立てなかった。
+   上空 0m からもう一度下げたときは、追加高さも減らして足もとの面まで降りる。
+   飛んでいて下げた1回目は、今までどおり追加高さで止まる（展望台などの高さを黙って消さない）。 */
+let descentPress1415="";
 function applyViewKeys(dt,fast){
-  let viewChanged=false;
+  let viewChanged=false;const riseBefore1415=cameraRiseM;
   const padAim1377=(walkTurn!==0||walkPitch!==0)&&padAimApply1377(dt,fast);   /* 【v1377】 */
   if(padAim1377)viewChanged=true;
   if(walkTurn!==0&&!padAim1377){
@@ -69769,6 +69773,17 @@ function applyViewKeys(dt,fast){
       viewChanged=true;
     }
   }
+  if(walkRise>=0)descentPress1415="";
+  else{
+    if(!descentPress1415)descentPress1415=riseBefore1415<=0?"through":"land";
+    if(descentPress1415==="through"&&viewpointOffsetM>0){
+      viewpointOffsetM=Math.max(0,viewpointOffsetM+walkRise*riseMps()*(fast?4:1)*dt);
+      if(viewpointOffsetM<.05)viewpointOffsetM=0;
+      el.viewpointOffset.value=String(Math.round(viewpointOffsetM*10)/10);
+      invalidateCurrentEyeTerrainProfile();syncObserverEyeElevationDisplay();
+      drawPhoto._terrainRenderKey=null;viewChanged=true;
+    }
+  }
   return viewChanged;
 }
 
@@ -69784,14 +69799,19 @@ function applyDroneAltitudeHold(){
   if(droneHoldElevation===null) return false;
   const ground=groundElevationM();
   if(ground===null) return false;
-  if(cameraRiseM>=15){try{standHeld1376=standLiftLive1376();}catch(e){standHeld1376=0;}}   /* 【v1376】高く飛んでいる間は今の場所の面に直す */
+  let onModel1415=false;   /* 【v1415】写真の3D・オリジナルの面の上では、低く飛んでいても今の場所の面からの高さで測る（保っている海抜は変わらない） */
+  try{const live=standLiftLive1376();onModel1415=live!==0;if(cameraRiseM>=15||onModel1415)standHeld1376=live;}catch(e){if(cameraRiseM>=15)standHeld1376=0;}   /* 【v1376】高く飛んでいる間は今の場所の面に直す */
   const lift1376=standLift1376();
   let next=clamp(droneHoldElevation-ground-viewpointOffsetM-tripodHeightM-lift1376,0,CAMERA_RISE_MAX_M);
   /* 【v1022】地面が保持高度より高い（尾根が迫る）ときは、地面の 10m 上へ押し上げ、**そこを新しい保持高度にする**。
      これまでは押し上げたあと地面が下がると元の保持高度へ戻っていたので、尾根を越えるたびに上下していた。
      押し上げられた先で水平に飛び続ける＝真っ直ぐ動く。下がるのは自分で下降したときだけ。 */
-  if(next<DRONE_GROUND_CLEARANCE_M&&next<cameraRiseM-.05&&!trainChaseOn){
-    next=Math.min(DRONE_GROUND_CLEARANCE_M,CAMERA_RISE_MAX_M);
+  /* 【v1415】下げながら動いているときは押し戻さず、そのまま着地させる。模型の面の上では 10m でなく 1m だけ空ける（中庭で 10m 上へ戻されて降りられなかった）。 */
+  const clearance1415=onModel1415?1:DRONE_GROUND_CLEARANCE_M;
+  if(walkRise<0&&!trainChaseOn){
+    if(next<=0&&cameraRiseM>0){cameraRiseM=0;droneHoldElevation=null;syncTripodHeightControl();drawPhoto._terrainRenderKey=null;return true;}
+  }else if(next<clearance1415&&next<cameraRiseM-.05&&!trainChaseOn){
+    next=Math.min(clearance1415,CAMERA_RISE_MAX_M);
     droneHoldElevation=ground+viewpointOffsetM+tripodHeightM+lift1376+next;
   }
   if(Math.abs(next-cameraRiseM)<.05) return false;
@@ -70004,6 +70024,7 @@ function stepObserver(forwardM,strafeM){
     }
   }
   refreshTerrainWhileWalking();
+  if(cameraRiseM>0&&cameraRiseM<15&&standLiftLive1376()!==0)applyDroneAltitudeHold();   /* 【v1415】低く飛んで段の高い床へ進むとき、床の下へ入らない */
 }
 
 function startWalkLoop(){
@@ -70012,7 +70033,7 @@ function startWalkLoop(){
   walkLastTime=performance.now();   /* 【v1075】v1057 の縮小をやめた（黒い一瞬と描き直し 2 回の原因） */
   const walkTick=now=>{
     walkRaf=0;
-    if(!walkActive()){ endWalk(); return; }
+    if(!walkActive()){ descentPress1415="";endWalk(); return; }
     if(!frameGateOk(now)){walkRaf=requestAnimationFrame(walkTick);return;}   /* 【v982】dt は持ち越す */
     const dt=Math.min(.25,Math.max(0,(now-walkLastTime)/1000));
     walkLastTime=now;
