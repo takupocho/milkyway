@@ -11039,7 +11039,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1438-light";
+const APP_VERSION="1439-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",umedaskyClean:"梅田スカイビル",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama"],order:null,crash:null};
@@ -32565,7 +32565,7 @@ async function camDollyGoto1388(stopped=()=>false){
 /* 再生の前の確かめ。"" なら始めてよい。"wait" なら場所を移してから始める */
 function camDollyReady1388(){
   const p=camDollyPlan1388();if(p.error)return p.error;
-  if(!camCan3d1386())return mobileLensMode==="fisheye"?`${camDollyName1389()}は魚眼では使えません。`:showBelowHorizon?`地平線の下を透かす表示を切ると、${camDollyName1389()}が使えます。`:"3Dの準備中です。少し待ってからもう一度押してください。";
+  if(mobileLensMode==="fisheye"||!camCan3d1386())return mobileLensMode==="fisheye"?`${camDollyName1389()}は魚眼では使えません。`:showBelowHorizon?`地平線の下を透かす表示を切ると、${camDollyName1389()}が使えます。`:"3Dの準備中です。少し待ってからもう一度押してください。";
   return camDollyReach1388(p)?"":"wait";
 }
 /* ---- 被写体を決める ---- */
@@ -35470,7 +35470,7 @@ function zoomState1384(){return zoomState1384._s||(zoomState1384._s={on:false,ra
 function zoomActive1384(){const z=zoomState1384._s;return !!(z&&z.on);}
 function zoomFocal1384(){const z=zoomState1384._s;return z&&z.on?z.cur:null;}
 function zoomCan3d1384(){
-  try{const st=walk3dState1334();return !!(walk3dOn1334&&st.mesh&&st.sky&&!arActive&&mobileLensMode!=="fisheye"&&!showBelowHorizon);}catch(e){return false;}
+  try{const st=walk3dState1334();return !!(walk3dOn1334&&st.mesh&&st.sky&&!arActive&&!showBelowHorizon);}catch(e){return false;}
 }
 /* 目標を変える。smooth＝追いつくまでの目安（秒）、hold＝いま指で動かしているつまみ（書き戻さない） */
 function zoomTo1384(mm,{smooth=.1,hold=null}={}){
@@ -65766,7 +65766,7 @@ function walk3dCaptureSky1334(ctx,s,dayFactor,groundFilter){
     sky.ctx.drawImage(ctx.canvas,0,0);
     sky.ctx.globalCompositeOperation="source-over";
     Object.assign(sky,{W,H,jd:s.jd,az:s.facingAz,alt:s.facingAlt,fovH:s.fovH,twilight:s.twilight,dayFactor,groundFilter:String(groundFilter||"none"),
-      lensFisheye:mobileLensMode==="fisheye",belowHorizon:!!showBelowHorizon,dirty:true,at:performance.now()});
+      lensFisheye:mobileLensMode==="fisheye",focal1439:s.focalLength,belowHorizon:!!showBelowHorizon,dirty:true,at:performance.now()});
     walk3dSchedule1334();
   }catch(e){walk3dState1334().lastError=String(e&&e.message||e);}
 }
@@ -67112,6 +67112,7 @@ function walk3dKmzUpload1335(mesh,built){
 function walk3dReflTarget1335(g,W,H){
   const gl=g.gl;
   if(g.refl&&g.refl.w===W&&g.refl.h===H)return g.refl;
+  gl.activeTexture(gl.TEXTURE5);   /* 【v1439】作り直すとき、ほかの読み口（天の川の映り込みなど）の絵を外さない */
   if(g.refl){gl.deleteFramebuffer(g.refl.fb);gl.deleteTexture(g.refl.t0);gl.deleteTexture(g.refl.t1);gl.deleteRenderbuffer(g.refl.rb);g.refl=null;}
   const tex=()=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,W,H);
     gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.NEAREST);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.NEAREST);return t;};
@@ -67491,7 +67492,7 @@ uniform float uDay;uniform float uTexOn;uniform sampler2D uTex0;uniform sampler2
 uniform vec4 uAtlas0;uniform vec4 uAtlas1;uniform vec4 uAtlas2;
 uniform vec3 uTexHaze;uniform float uTexGain;uniform float uTexNight;uniform float uTexHazeK;
 uniform sampler2D uWaterTex;uniform vec4 uWaterAtlas;uniform float uWaterOn;uniform sampler2D uWide0;uniform sampler2D uWide1;uniform vec4 uWideA0;uniform vec4 uWideA1;
-uniform sampler2D uSky;uniform vec3 uCR;uniform vec3 uCU;uniform vec3 uCF;uniform float uFocal;uniform vec2 uSize;
+uniform sampler2D uSky;uniform vec3 uCR;uniform vec3 uCU;uniform vec3 uCF;uniform float uFocal;uniform vec2 uSize;uniform vec4 uFish;uniform vec3 uFishR,uFishU,uFishF;uniform vec2 uFishB;
 in float vPM;uniform float uMirClip;uniform highp float uWz;uniform float uPWOn;uniform float uMirror;uniform float uPool1437;uniform float uAW;uniform float uWA;uniform vec4 uWk[40];uniform float uWkN;uniform vec4 uWkV;uniform vec4 uWkC;uniform float uRefOn;uniform sampler2D uRef0;uniform sampler2D uRef1;uniform vec3 uRTop;uniform vec3 uRBot;uniform float uRY0;uniform float uMWa;uniform sampler2D uCel;uniform float uCelOn;uniform sampler2D uMwR;uniform float uMwOn;
 uniform float uVOn;uniform float uVY0;uniform float uVSpan;uniform float uVF;uniform vec3 uVC0;uniform vec3 uVC1;uniform vec3 uVC2;uniform vec4 uVA;
 layout(location=0) out vec4 o;layout(location=1) out vec4 o1;
@@ -67535,19 +67536,25 @@ bool pick(vec4 a,out vec2 uv){
   return uv.x>=0.0&&uv.y>=0.0&&uv.x<1.0&&uv.y<1.0;
 }
 /* 本体の水面の映り込みの空の段（濃さ0.96の上下反転グラデーション＋screenの天の川）。プリマルチの色。 */
+/* 【v1439】魚眼の画面での位置（左下が原点の画素） */
+vec2 fishAt(vec3 d){float x=dot(d,uFishR),y=dot(d,uFishU),r=length(vec2(x,y)),m=uFish.z*sin(0.5*atan(r,dot(d,uFishF)));return uFish.xy*0.5+(r>1.0e-6?vec2(x,y)/r*m:vec2(0.0));}
 vec3 skyRefl(){
-  float py=uSize.y-gl_FragCoord.y;
-  vec3 L=0.96*mix(uRTop,uRBot,clamp((py-uRY0)/max(1.0,uSize.y-uRY0),0.0,1.0))*mix(1.0,mix(0.36,0.92,uDay),uPool1437);
+  float py=uSize.y-gl_FragCoord.y,ph=uSize.y;vec2 sc=gl_FragCoord.xy;bool fish=uFish.w>0.5;
+  if(fish){vec2 q=(gl_FragCoord.xy-uSize*0.5)/uFocal;vec3 fd=normalize(uCF+uCR*q.x+uCU*q.y);sc=fishAt(fd);
+    py=uFish.y*0.5-uFish.z*sin(0.5*(asin(clamp(fd.z,-1.0,1.0))-uFishB.x));ph=uFishB.y;}   /* 濃淡は、正面で同じ高度の所の色にする（水平線の曲がりに沿う） */
+  ivec2 si=clamp(ivec2(sc),ivec2(0),ivec2(fish?uFish.xy:uSize)-1);
+  vec3 L=0.96*mix(uRTop,uRBot,clamp((py-uRY0)/max(1.0,ph-uRY0),0.0,1.0))*mix(1.0,mix(0.36,0.92,uDay),uPool1437);
   vec3 dir=normalize(vRel);vec3 rf=vec3(dir.xy,-dir.z);float zc=dot(rf,uCF);
   /* 【v1349】天の川・黄道光の映り込みは本体と同じく天球の位置から描いた絵を使う（画面の空の絵は画面の外を映せず、見下ろすと端の色が筋になる） */
-  if(uMwOn>0.5){L=L+min(vec3(1.0),texelFetch(uMwR,ivec2(gl_FragCoord.xy),0).rgb*(1.0+0.9*uPool1437))*(1.0-L);}
+  if(uMwOn>0.5){L=L+min(vec3(1.0),texelFetch(uMwR,si,0).rgb*(1.0+0.9*uPool1437))*(1.0-L);}
+  else if(fish){float zf=dot(rf,uFishF);if(zf>0.0&&uMWa>0.0){vec3 m=texture(uSky,fishAt(rf)/uFish.xy).rgb;L=L+uMWa*m*(1.0-L);}}
   else if(zc>0.02&&uMWa>0.0){
     vec2 px=vec2(uSize.x*0.5+dot(rf,uCR)/zc*uFocal,uSize.y*0.5-dot(rf,uCU)/zc*uFocal);
     vec3 m=texture(uSky,vec2(px.x/uSize.x,1.0-px.y/uSize.y)).rgb;
     L=L+uMWa*m*(1.0-L);
   }
   /* 【v1348】星・星座線・惑星・月の映り込みと光の道（本体 celestialReflectionPaint1348 で描いた絵を足す。本体は lighter で重ねる） */
-  if(uCelOn>0.5){L=min(L+texelFetch(uCel,ivec2(gl_FragCoord.xy),0).rgb,vec3(1.0));}
+  if(uCelOn>0.5){L=min(L+texelFetch(uCel,si,0).rgb,vec3(1.0));}
   /* 本体の drawForegroundAtmosphericVeil(reflection=true)：水平線から下へ暖色のかすみ（source-atop） */
   if(uVOn>0.5){
     float t=(py-uVY0)/uVSpan;
@@ -67772,9 +67779,13 @@ in vec2 aPos;out vec2 vUv;
 void main(){vUv=aPos*0.5+0.5;gl_Position=vec4(aPos,0.999999,1.0);}`;
   const SFS=`#version 300 es
 precision highp float;
-in vec2 vUv;uniform sampler2D uSky;out vec4 o;
+in vec2 vUv;uniform sampler2D uSky;out vec4 o;uniform vec4 uFish;uniform vec3 uFishR,uFishU,uFishF,uCR,uCU,uCF;
 ${COMMON}
-void main(){o=vec4(post(texture(uSky,vUv).rgb),1.0);}`;
+void main(){
+  if(uFish.w>0.5){   /* 【v1439】魚眼の面：空の絵を面の向きに直して敷く。透け0＝「空だけの画素」の印 */
+    vec2 q=(vUv-0.5)*${(2*FISH_MARGIN1439).toFixed(6)};vec3 d=uCF+uCR*q.x+uCU*q.y;float x=dot(d,uFishR),y=dot(d,uFishU),r=length(vec2(x,y)),m=uFish.z*sin(0.5*atan(r,dot(d,uFishF)));
+    o=vec4(post(texture(uSky,(uFish.xy*0.5+(r>1.0e-6?vec2(x,y)/r*m:vec2(0.0)))/uFish.xy).rgb),0.0);return;}
+  o=vec4(post(texture(uSky,vUv).rgb),1.0);}`;
   /* 【v1358】写真の3D模型（OpenEarth の Google 3Dタイル。【v1359】部品ごとに元の写真を貼る）。色は地面の写真と同じ式（昼・夜・かすみ）。
      奥行きは地形より少し手前（距離の0.1%＋0.5m）に置き、同じ所にある地形の面に勝たせる。 */
   const PVS=`#version 300 es
@@ -68029,13 +68040,14 @@ function walk3dTryDraw1334(){
     const W=el.photoCanvas.width,H=el.photoCanvas.height;
     const fine=aimFineResolve(+el.facingAz.value,+el.facingAlt.value,+el.focalLength.value);
     const az=fine?fine.az:+el.facingAz.value,alt=fine?fine.alt:+el.facingAlt.value;
-    if(sky.W===W&&sky.H===H&&Math.abs(sky.fovH-state.fovH)<=1e-9&&(Math.abs(sky.az-az)>1e-9||Math.abs(sky.alt-alt)>1e-9))walk3dRefreshSky1342(az,alt);
+    if(sky.W===W&&sky.H===H&&mobileLensMode==="fisheye"&&(!sky.lensFisheye||sky.focal1439!==state.focalLength))walk3dRefreshSky1342(az,alt);   /* 【v1439】魚眼は画角が180°で頭打ちになるので、焦点距離で見る */
+    else if(sky.W===W&&sky.H===H&&Math.abs(sky.fovH-state.fovH)<=1e-9&&(Math.abs(sky.az-az)>1e-9||Math.abs(sky.alt-alt)>1e-9))walk3dRefreshSky1342(az,alt);
     /* 【v1381】再生では時刻・画角・画面の大きさも変わるので、そのときも空だけ描き直す */
     else if(Math.abs(sky.fovH-state.fovH)>1e-9&&sky.W===W&&sky.H===H)walk3dRefreshSky1342(az,alt);   /* 【v1384】ズーム：画角が変わったら空だけ描き直す */
     else if((replay3dCall1381||camActive1386()||(playbackTimer&&playbackMove1395)||skRun1429.on)&&(sky.W!==W||sky.H!==H||sky.fovH!==state.fovH||sky.twilight!==state.twilight||sky.jd!==state.jd))walk3dRefreshSky1342(az,alt);
     if(sky.W!==W||sky.H!==H||Math.abs(sky.az-az)>1e-9||Math.abs(sky.alt-alt)>1e-9||Math.abs(sky.fovH-state.fovH)>1e-9)return walk3dNote1334("空の向きが違う");
     if(sky.twilight!==state.twilight)return walk3dNote1334("空の時刻が違う");
-    if(sky.lensFisheye||mobileLensMode==="fisheye")return walk3dNote1334("魚眼");
+    const fish1439=mobileLensMode==="fisheye";if(!!sky.lensFisheye!==fish1439||fish1439&&sky.focal1439!==state.focalLength)return walk3dNote1334("空のレンズが違う");
     if(sky.belowHorizon||showBelowHorizon)return walk3dNote1334("地平線の下を透かす表示");
     const lat=+el.lat.value,lon=+el.lon.value;
     const ex=(lon-mesh.lon0)*mesh.mLon,ey=(lat-mesh.lat0)*mesh.mLat;
@@ -68048,7 +68060,7 @@ function walk3dTryDraw1334(){
     if(travel>(replay3dCall1381?REPLAY3D_REBUILD_M1381:Math.max(200,700-speed1335*2.5))&&(!camActive1386()||pilotOn)&&!st.building&&(pilotOn||!st.pendingTimer)){st.allowWalk=true;walk3dSchedule1334();}
     if(walkForward!==0||walkStrafe!==0){walk3dAtlasAhead1345(lat,lon,az,speed1335);walk3dPhotoSync1345(mesh);}
     else if(replay3dCall1381||pilotOn)walk3dPhotoSync1345(mesh);
-    const drawn1381=walk3dDrawCore1340(null,{sky,mesh,ex,ey,W,H,az,alt,lat,lon});
+    const drawn1381=(fish1439?fishDraw1439:walk3dDrawCore1340)(null,{sky,mesh,ex,ey,W,H,az,alt,lat,lon});
     gpu1410.hold=0;if(pace1410&&drawn1381)fenceSet1410(st.gl);
     if(drawn1381)miniLive1423();
     if(drawn1381&&replay1381)try{state.lat=lat;state.lon=lon;replay3dOverlay1381(W,H);}catch(e){st.lastError="軌跡: "+String(e&&e.message||e);}   /* 【v1381】 */
@@ -68072,15 +68084,134 @@ function walk3dNorth1393(mesh,lat,lon,az){
   const t=Math.atan2(q.distanceKm*Math.sin(b)-e.distanceKm*Math.sin(a),q.distanceKm*Math.cos(b)-e.distanceKm*Math.cos(a))*R2D-az;
   return Number.isFinite(t)?t-360*Math.round(t/360):0;
 }
+/* ═════ 【v1439】魚眼レンズの3D ═════
+   3Dは「まっすぐ写るレンズ」でしか描けないので、立方体の面（前・右・後・左・上・下、各90°）のうち画面に入る面だけを描き、
+   アプリの魚眼と同じ式（等立体角 r＝scale·sin(θ/2)）で曲げてつなぐ。
+   空（星・天の川）は曲げ直さず、本体が魚眼で描いた絵をそのまま敷く。水面の映り込みも魚眼の画面の位置から読む（面の継ぎ目が出ない）。 */
+const FISH1439={n:0,ms:0,faces:0,size:0,err:""};
+const FISH_MARGIN1439=1.02;   /* 面は90°より少し広く描く（継ぎ目の補間用） */
+function fishScale1439(W,H,s=state){return fisheyeRadiusScalePx(W,H,s.focalLength,s.sensor?.crop||1);}
+/* 画面に入る面と、その面の中で要る範囲（画素）。
+   座標はカメラの方位を前とした 右・前・上 */
+function fishFaces1439(W,H,scale,B,N){
+  const key=[W,H,scale.toFixed(3),B.toFixed(6),N].join();if(FISH1439.key===key)return FISH1439.list;
+  const box=[],cb=Math.cos(B),sb=Math.sin(B),nx=64,ny=48,half=N/2/FISH_MARGIN1439;
+  const base=[[0,0],[Math.PI/2,0],[Math.PI,0],[-Math.PI/2,0],[0,Math.PI/2],[0,-Math.PI/2]].map(([a,b])=>{const F=[Math.cos(b)*Math.sin(a),Math.cos(b)*Math.cos(a),Math.sin(b)],R=[Math.cos(a),-Math.sin(a),0];
+    return {a,b,F,R,U:[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]]};});
+  const dot=(p,q)=>p[0]*q[0]+p[1]*q[1]+p[2]*q[2];
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+    let px=(i/nx-.5)*W/scale,py=(.5-j/ny)*H/scale,r=Math.hypot(px,py);
+    if(r>Math.SQRT1_2){px*=Math.SQRT1_2/r;py*=Math.SQRT1_2/r;r=Math.SQRT1_2;}   /* 像円の外は縁へ寄せる */
+    const t=2*Math.asin(r),k=r>1e-9?Math.sin(t)/r:2,c=Math.cos(t),X=px*k,Y=py*k,d=[X,c*cb-Y*sb,c*sb+Y*cb];
+    for(let f=0;f<6;f++){const q=base[f],z=dot(d,q.F);if(z<.5)continue;const x=dot(d,q.R)/z,y=dot(d,q.U)/z;if(Math.abs(x)>1.09||Math.abs(y)>1.09)continue;
+      const b=box[f]||(box[f]=[9,9,-9,-9]);b[0]=Math.min(b[0],x);b[1]=Math.min(b[1],y);b[2]=Math.max(b[2],x);b[3]=Math.max(b[3],y);}
+  }
+  const list=[];
+  for(let f=0;f<6;f++){if(!box[f])continue;const m=.09,c=v=>clamp(Math.round(N/2+v*half),0,N),x0=c(box[f][0]-m),y0=c(box[f][1]-m),x1=c(box[f][2]+m),y1=c(box[f][3]+m);list.push({...base[f],rect:[x0,y0,x1-x0,y1-y0]});}
+  FISH1439.key=key;FISH1439.list=list;return list;
+}
+function fishRes1439(g,N,W,H){
+  const gl=g.gl;let r=g.fish1439;
+  if(!r){
+    const vs=`#version 300 es
+in vec2 aPos;void main(){gl_Position=vec4(aPos,0.0,1.0);}`;
+    const mk=(fs)=>{const p=gl.createProgram();for(const [t,s] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(h));gl.attachShader(p,h);}
+      gl.bindAttribLocation(p,0,"aPos");gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+      const L={};for(let i=0;i<gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);i++){const u=gl.getActiveUniform(p,i);L[u.name]=gl.getUniformLocation(p,u.name);}return {p,L};};
+    const warp=mk(`#version 300 es
+precision highp float;
+uniform highp sampler2D uT;uniform vec2 uRes;uniform float uScale,uK,uMask;uniform vec3 uVR,uVU,uVF,uR,uU,uF;out vec4 o;
+vec3 dirAt(vec2 c){vec2 p=(c-uRes*0.5)/uScale;float r=min(length(p),0.99),t=2.0*asin(r),k=r>1.0e-6?sin(t)/r:2.0;return uVF*cos(t)+(uVR*p.x+uVU*p.y)*k;}
+vec4 tap(vec2 c){vec3 d=dirAt(c);float z=max(dot(d,uF),1.0e-3);return texture(uT,clamp(vec2(dot(d,uR),dot(d,uU))/z*uK+0.5,0.0,1.0));}
+void main(){
+  vec2 c=gl_FragCoord.xy;if(length((c-uRes*0.5)/uScale)>0.70711)discard;
+  vec3 d=dirAt(c);float z=dot(d,uF);if(z<=0.0||z<max(abs(dot(d,uR)),abs(dot(d,uU)))-1.0e-6)discard;
+  vec4 s=0.25*(tap(c+vec2(0.125,0.375))+tap(c+vec2(-0.375,0.125))+tap(c+vec2(-0.125,-0.375))+tap(c+vec2(0.375,-0.125)));
+  o=uMask>0.5?s:vec4(s.rgb,min(1.0,s.a*4.0));
+}`),copy=mk(`#version 300 es
+precision highp float;
+uniform highp sampler2D uT;out vec4 o;void main(){o=texelFetch(uT,ivec2(gl_FragCoord.xy),0);}`);
+    const vao=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);
+    r=g.fish1439={warp,copy,vao,N:0,face:null,W:0,H:0,out:{}};
+  }
+  gl.activeTexture(gl.TEXTURE15);
+  const tex=(w,h,f)=>{const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,f);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,f);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;};
+  if(r.N!==N){if(r.face)gl.deleteTexture(r.face);r.face=tex(N,N,gl.LINEAR);r.N=N;}
+  if(r.W!==W||r.H!==H){for(const k in r.out){gl.deleteFramebuffer(r.out[k].f);gl.deleteTexture(r.out[k].t);}r.out={};r.W=W;r.H=H;}
+  r.target=k=>{let q=r.out[k];if(!q){gl.activeTexture(gl.TEXTURE15);const t=tex(W,H,gl.NEAREST),f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t,0);
+    if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error("魚眼の板を作れません");q=r.out[k]={t,f};}return q;};
+  return r;
+}
+/* 魚眼の1コマ。near は walk3dDrawCore1340 と同じ（null＝動いている間）。止めた絵は描いた板を、動いている間は true を返す */
+function fishDraw1439(near,o,s=state){
+  const st=walk3dState1334(),{W,H,mesh,lat,lon,az,alt}=o,t0=performance.now();
+  const g=walk3dGl1334();if(!g)return near?null:walk3dNote1334("WebGL2なし");
+  const gl=g.gl,scale=fishScale1439(W,H,s),cap=Math.min(gl.getParameter(gl.MAX_TEXTURE_SIZE),gl.getParameter(gl.MAX_RENDERBUFFER_SIZE),phone1409?2048:4096);
+  /* 中心の細かさは N＝scale で画面と同じ。横や上の面の中央は約1.4倍要るので、止めた絵はそこまで上げる */
+  const N=Math.max(256,Math.min(cap,Math.ceil((near?scale*1.42:phone1409?Math.min(scale,1100):scale)/16)*16));
+  const A=(az+walk3dNorth1393(mesh,lat,lon,az))*D2R,B=alt*D2R,ca=Math.cos(A),sa=Math.sin(A);
+  const spin=v=>[v[0]*ca+v[1]*sa,-v[0]*sa+v[1]*ca,v[2]];
+  const VF=spin([0,Math.cos(B),Math.sin(B)]),VR=spin([1,0,0]),VU=spin([0,-Math.sin(B),Math.cos(B)]);
+  const faces=fishFaces1439(W,H,scale,B,N),cw=Math.max(N,W),ch=Math.max(N,H);
+  if(g.canvas.width!==cw||g.canvas.height!==ch){g.canvas.width=cw;g.canvas.height=ch;}
+  const kinds=new Set();let photo=false,fuji=false,first=true;
+  st.nearPhotoMask1361=near?null:st.nearPhotoMask1361;if(near)st.maskOk1379=false;
+  try{
+    const r=fishRes1439(g,N,W,H);
+    for(const f of faces){
+      const F=spin(f.F),R=spin(f.R),U=spin(f.U),K=.5/FISH_MARGIN1439;
+      const grab=(kind,common)=>{
+        gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.depthMask(false);gl.colorMask(true,true,true,true);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,r.face);
+        const [x,y,w,h]=f.rect;gl.copyTexSubImage2D(gl.TEXTURE_2D,0,x,y,x,y,w,h);
+        const T=r.target(kind);gl.bindFramebuffer(gl.FRAMEBUFFER,T.f);gl.viewport(0,0,W,H);
+        if(!kinds.has(kind)){kinds.add(kind);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);
+          if(kind==="color"){gl.useProgram(g.sky.p);common(g.sky.L);gl.uniform1i(g.sky.L.uSky,4);gl.uniform4f(g.sky.L.uFish,W,H,scale,0);gl.bindVertexArray(g.skyVao);gl.drawArrays(gl.TRIANGLES,0,3);}}
+        const L=r.warp.L;gl.useProgram(r.warp.p);gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,r.face);gl.uniform1i(L.uT,15);gl.uniform2f(L.uRes,W,H);gl.uniform1f(L.uScale,scale);gl.uniform1f(L.uK,K);gl.uniform1f(L.uMask,kind==="color"?0:1);
+        gl.uniform3fv(L.uVR,VR);gl.uniform3fv(L.uVU,VU);gl.uniform3fv(L.uVF,VF);gl.uniform3fv(L.uR,R);gl.uniform3fv(L.uU,U);gl.uniform3fv(L.uF,F);
+        if(kind==="color"){gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);}
+        gl.bindVertexArray(r.vao);gl.drawArrays(gl.TRIANGLES,0,3);
+        gl.disable(gl.BLEND);gl.bindVertexArray(null);gl.bindTexture(gl.TEXTURE_2D,null);
+        gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,N,N);gl.enable(gl.DEPTH_TEST);gl.depthMask(true);gl.enable(gl.SCISSOR_TEST);
+      };
+      gl.enable(gl.SCISSOR_TEST);gl.scissor(...f.rect);
+      const c=walk3dDrawCore1340(near,{...o,W:N,H:N,face:{A:A+f.a,B:f.b,F,R,U,focal:N*K,grab,W,H,scale,VR,VU,VF,camA:A,camB:B}});
+      gl.disable(gl.SCISSOR_TEST);
+      if(!c){if(first&&!near)return false;throw new Error(st.nearErr||st.lastError||"面を描けません");}
+      first=false;photo=photo||!!c.photo;
+    }
+    const keep=(kind,name)=>{   /* 仕上がりの板を絵へ写す */
+      gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.DEPTH_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.colorMask(true,true,true,true);
+      gl.useProgram(r.copy.p);gl.activeTexture(gl.TEXTURE15);gl.bindTexture(gl.TEXTURE_2D,r.target(kind).t);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.uniform1i(r.copy.L.uT,15);gl.bindVertexArray(r.vao);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(null);gl.bindTexture(gl.TEXTURE_2D,null);gl.enable(gl.DEPTH_TEST);
+      let x=photoCtx,c=null;if(name){c=st[name]||(st[name]=document.createElement("canvas"));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}x=c.getContext("2d");}
+      x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.filter="none";x.globalCompositeOperation="copy";x.drawImage(g.canvas,0,ch-H,W,H,0,0,W,H);x.restore();return c;
+    };
+    FISH1439.n++;FISH1439.faces=faces.length;FISH1439.size=N;FISH1439.ms=performance.now()-t0;FISH1439.err="";
+    if(near){
+      const out=keep("color","nearCopy1361");
+      if(kinds.has("photo"))st.nearPhotoMask1361=keep("photo","nearMask1361");
+      if(kinds.has("terrainMask1379")){keep("terrainMask1379","terrainMask1379");keep("waterMask1379","waterMask1379");st.maskOk1379=true;}
+      st.nearFrames=(st.nearFrames||0)+1;st.nearMs=performance.now()-t0;return out;
+    }
+    keep("color",null);
+    {const q=scale/Math.SQRT2;if(q<Math.hypot(W,H)/2){const x=photoCtx;x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.filter="none";x.globalCompositeOperation="source-over";x.beginPath();x.rect(0,0,W,H);x.arc(W/2,H/2,q,0,Math.PI*2);x.fillStyle="#000";x.fill("evenodd");x.restore();}}   /* 円周魚眼の円の外は黒（止めた絵と同じ） */
+    st.frames++;st.usedSinceStop=true;st.last3d=true;st.lastReason="";st.lastMs=performance.now()-t0;
+    const now=performance.now();if(now-st.infoAt>150){st.infoAt=now;try{drawCompassStrip(compassCtx,state);updateSimInfoPanel();}catch(e){}}
+    return true;
+  }catch(e){
+    st.errors++;st.lastError="魚眼: "+String(e&&e.message||e);st.nearErr=st.lastError;FISH1439.err=st.lastError;console.warn("[fish1439]",e);
+    return near?null:walk3dNote1334("例外");
+  }finally{st.drawing=false;try{gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.depthMask(true);gl.colorMask(true,true,true,true);}catch(e){}}
+}
 function walk3dDrawCore1340(near,o){
   const st=walk3dState1334();
-  const {sky,mesh,ex,ey,W,H,az,alt,lat,lon}=o;
+  const {sky,mesh,ex,ey,W,H,az,alt,lat,lon}=o,fc=o.face||null;   /* 【v1439】fc＝魚眼の1面 */
   try{
     const gt=walk3dGroundTone1334(near?near.groundFilter:sky.groundFilter);if(!gt)return near?null:walk3dNote1334("地上の色調整が扱えない");
     const pt=walk3dPhotoTone1334(state);if(!pt)return near?null:walk3dNote1334("写真の色調整が扱えない");
     const g=walk3dGl1334();if(!g)return near?null:walk3dNote1334("WebGL2なし");
     const gl=g.gl;
-    if(g.canvas.width!==W||g.canvas.height!==H){g.canvas.width=W;g.canvas.height=H;}
+    if(!fc&&(g.canvas.width!==W||g.canvas.height!==H)){g.canvas.width=W;g.canvas.height=H;}
     const t0=performance.now();
     let photoDrawn1361=false;   /* 【v1361】 */
     /* 目の高さ：足元の格子（網と同じ標高）＋三脚などの高さ */
@@ -68088,10 +68219,11 @@ function walk3dDrawCore1340(near,o){
     if(!Number.isFinite(ground)){const s2=terrainMotionGround1224(lat,lon);ground=Number.isFinite(s2)?s2:(realTerrainState.observerElevation||0);}
     const eye=[ex,ey,near?near.eyeZ:walk3dEyeZ1351(ground)];
     /* カメラ（本体の project() と同じ向きの取り方） */
-    const A=(az+walk3dNorth1393(mesh,lat,lon,az))*D2R,B=alt*D2R;
+    const A=fc?fc.A:(az+walk3dNorth1393(mesh,lat,lon,az))*D2R,B=fc?fc.B:alt*D2R;
     const F=[Math.cos(B)*Math.sin(A),Math.cos(B)*Math.cos(A),Math.sin(B)],R=[Math.cos(A),-Math.sin(A),0];
     const U=[R[1]*F[2]-R[2]*F[1],R[2]*F[0]-R[0]*F[2],R[0]*F[1]-R[1]*F[0]];
-    const focal=(W/2)/Math.tan(state.fovH/2*D2R),sx=focal/(W/2),sy=focal/(H/2);
+    const focal=fc?fc.focal:(W/2)/Math.tan(state.fovH/2*D2R),sx=focal/(W/2),sy=focal/(H/2);
+    const fishU=Q=>{gl.uniform4f(Q.uFish,fc?fc.W:W,fc?fc.H:H,fc?fc.scale:1,fc?1:0);if(fc){gl.uniform3fv(Q.uFishR,fc.VR);gl.uniform3fv(Q.uFishU,fc.VU);gl.uniform3fv(Q.uFishF,fc.VF);}};   /* 【v1439】 */
     skEye1428=eye;   /* 【v1428】 */
     if(phone1409){cam1410={eye,F,R,U,focal,W,H,kx:Math.hypot(focal,W/2),ky:Math.hypot(focal,H/2),mirror:null};gpu1410.tri=0;gpu1410.draws=0;if(near)gpu1410.level=0;}   /* 【v1410】 */
     const lv1410=phone1409&&!near?gpu1410.level:0;
@@ -68123,7 +68255,7 @@ function walk3dDrawCore1340(near,o){
       sky.dirty=false;
     }
     if(!near||near.full){   /* 【v1353】遠景も3Dのときは空（控えた画面）も描いて、本体の帯を全部覆う */
-    gl.useProgram(g.sky.p);common(g.sky.L);gl.uniform1i(g.sky.L.uSky,4);
+    gl.useProgram(g.sky.p);common(g.sky.L);gl.uniform1i(g.sky.L.uSky,4);fishU(g.sky.L);gl.uniform3fv(g.sky.L.uCR,R);gl.uniform3fv(g.sky.L.uCU,U);gl.uniform3fv(g.sky.L.uCF,F);
     gl.disable(gl.DEPTH_TEST);gl.depthMask(false);gl.bindVertexArray(g.skyVao);gl.drawArrays(gl.TRIANGLES,0,3);
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
     }
@@ -68148,7 +68280,7 @@ function walk3dDrawCore1340(near,o){
     if(mesh.water&&mesh.merc0){gl.uniform4f(L.uWaterAtlas,...mesh.water.atlas);gl.uniform1f(L.uWaterOn,1);}else gl.uniform1f(L.uWaterOn,0);
     for(let i=0;i<2;i++){const w=mesh.merc0&&mesh.wide&&mesh.wide[i];gl.activeTexture(gl.TEXTURE9+i);gl.bindTexture(gl.TEXTURE_2D,w?w.t:null);
       gl.uniform1i(L["uWide"+i],9+i);gl.uniform4f(L["uWideA"+i],...(w?w.atlas:[0,0,0,1]));}
-    gl.uniform1i(L.uSky,4);gl.uniform3fv(L.uCR,R);gl.uniform3fv(L.uCU,U);gl.uniform3fv(L.uCF,F);gl.uniform1f(L.uFocal,focal);gl.uniform2f(L.uSize,W,H);
+    gl.uniform1i(L.uSky,4);gl.uniform3fv(L.uCR,R);gl.uniform3fv(L.uCU,U);gl.uniform3fv(L.uCF,F);gl.uniform1f(L.uFocal,focal);gl.uniform2f(L.uSize,W,H);fishU(L);
     /* 【v1335】水面の映り込み（本体 drawWaterReflections と同じ順と濃さ） */
     const day=dayF;
     let reflect=false,aW=0,mwA=0;
@@ -68158,25 +68290,26 @@ function walk3dDrawCore1340(near,o){
     let hz=0;try{hz=reflectionHorizonAltDeg1380();if(!Number.isFinite(hz))hz=0;}catch(e){hz=0;}
     const hd=[Math.cos(hz*D2R)*Math.sin(A),Math.cos(hz*D2R)*Math.cos(A),Math.sin(hz*D2R)];
     const hzF=hd[0]*F[0]+hd[1]*F[1]+hd[2]*F[2];
-    const y0=hzF>.02?H/2-(hd[0]*U[0]+hd[1]*U[1]+hd[2]*U[2])/hzF*focal:H*.5;
-    const sp=skyPalette(state.sunAltAz.alt),skyAt=y=>sp.z.map((v,i)=>lerp(v,sp.h[i],clamp(y/H,0,1)));
+    const fishY=a=>fc.H/2-fc.scale*Math.sin((a*D2R-fc.camB)/2),PH=fc?fc.H:H;   /* 【v1439】正面で高度 a° の所の、魚眼の画面での高さ */
+    const y0=fc?fishY(hz):hzF>.02?H/2-(hd[0]*U[0]+hd[1]*U[1]+hd[2]*U[2])/hzF*focal:H*.5;
+    const sp=skyPalette(state.sunAltAz.alt),skyAt=y=>sp.z.map((v,i)=>lerp(v,sp.h[i],clamp(y/PH,0,1))),yB=fc?Math.max(PH,y0+PH*.35):H;if(fc)gl.uniform2f(L.uFishB,fc.camB,yB);
     gl.uniform1f(L.uAW,aW);gl.uniform1f(L.uWA,wA);gl.uniform1f(L.uMWa,mwA);gl.uniform1f(L.uRY0,y0);
     /* 【v1348】天体の映り込み（星・星座線・惑星・月と光の道）。空の控えと同じ向きの絵だけ使う。 */
-    {const cel=reflect?walk3dCelLayer1348(g,W,H,az,alt):null;
+    {const cel=reflect?walk3dCelLayer1348(g,fc?fc.W:W,fc?fc.H:H,az,alt):null;
      gl.activeTexture(gl.TEXTURE7);gl.bindTexture(gl.TEXTURE_2D,cel?g.celTex:null);gl.uniform1i(L.uCel,7);gl.uniform1f(L.uCelOn,cel?1:0);
      const mw=!!(cel&&g.mwTex&&walk3dState1334().mwOk);
      gl.activeTexture(gl.TEXTURE8);gl.bindTexture(gl.TEXTURE_2D,mw?g.mwTex:null);gl.uniform1i(L.uMwR,8);gl.uniform1f(L.uMwOn,mw?1:0);}
-    gl.uniform3fv(L.uRTop,skyAt(y0).map(v=>v*.96/255));gl.uniform3fv(L.uRBot,skyAt(2*y0-H).map(v=>v*.94/255));
+    gl.uniform3fv(L.uRTop,skyAt(y0).map(v=>v*.96/255));gl.uniform3fv(L.uRBot,skyAt(2*y0-yB).map(v=>v*.94/255));
     gl.uniform1f(L.uWz,Math.min(reflectionPlaneM1380(),eye[2]-.05));   /* 【v1380】 */
     /* 映り込みのかすみ（本体 drawForegroundAtmosphericVeil の reflection 側と同じ色と濃さ） */
     {
       const yAt=altDeg=>{const d=[Math.cos(altDeg*D2R)*Math.sin(A),Math.cos(altDeg*D2R)*Math.cos(A),Math.sin(altDeg*D2R)],z=d[0]*F[0]+d[1]*F[1]+d[2]*F[2];
         return z>.02?H/2-(d[0]*U[0]+d[1]*U[1]+d[2]*U[2])/z*focal:NaN;};
-      const hy=yAt(0),ly=yAt(-22),sunAlt=state.sunAltAz.alt;
+      const hy=fc?fishY(0):yAt(0),ly=fc?fishY(-22):yAt(-22),sunAlt=state.sunAltAz.alt;
       const ok=Number.isFinite(hy)&&Number.isFinite(ly);
       gl.uniform1f(L.uVOn,ok?1:0);
       if(ok){
-        const span=Math.max(1,H-hy),f=clamp((ly-hy)/span,.08,.92);
+        const span=Math.max(1,yB-hy),f=clamp((ly-hy)/span,.08,.92);
         const tw=clamp((sunAlt+18)/18,0,1),dl=clamp(sunAlt/12,0,1);
         const vc=(n,d)=>n.map((v,i)=>Math.round(lerp(v,d[i],dl))/255);
         gl.uniform1f(L.uVY0,hy);gl.uniform1f(L.uVSpan,span);gl.uniform1f(L.uVF,f);
@@ -68330,6 +68463,17 @@ function walk3dDrawCore1340(near,o){
     if(km&&(km.lineN||km.lineG)){ldraw(0);gl.disable(gl.BLEND);}
     }   /* 手前だけのときは、道路・橋・KMZ は本体が上に描く */
     gl.bindVertexArray(null);
+    if(fc){   /* 【v1439】魚眼の1面：描いた面を魚眼の板へ写して終わる */
+      const plain=()=>{gl.colorMask(true,true,true,true);gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);};
+      fc.grab("color",common);
+      if(near&&photoDrawn1361){plain();gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.depthMask(false);walk3dPhotoDraw1358(gl,g,mesh,common,dayF);photoWaterDraw1382(gl,g,mesh,dayF);plain();gl.bindVertexArray(null);fc.grab("photo",common);}
+      if(near&&typeof sunsetModeOn!=="undefined"&&sunsetModeOn&&sunsetModeWeight(state)>0)for(const [m,k] of [[1,"terrainMask1379"],[2,"waterMask1379"]]){
+        plain();gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(g.terrain.p);gl.uniform1f(L.uFjMask,m);drawTerrain();
+        if(photoDrawn1361)try{if(m===2){gl.enable(gl.BLEND);gl.blendFunc(gl.ZERO,gl.ZERO);}photoLampsOff1425=m===2;walk3dPhotoDraw1358(gl,g,mesh,common,dayF);gl.disable(gl.BLEND);photoWaterDraw1382(gl,g,mesh,dayF);}finally{photoLampsOff1425=false;plain();}
+        gl.useProgram(g.terrain.p);gl.uniform1f(L.uFjMask,0);gl.bindVertexArray(null);fc.grab(k,common);
+      }
+      return {photo:photoDrawn1361};
+    }
     /* 【v1340】板は透けを持てるようにした。前進中の全画面は、混ぜ方で残った透けを消して不透明に戻す。 */
     if(!near){gl.colorMask(false,false,false,true);gl.clearColor(0,0,0,1);gl.clear(gl.COLOR_BUFFER_BIT);gl.colorMask(true,true,true,true);}
     if(near){
@@ -69584,7 +69728,7 @@ function walk3dNearDraw1340(ctx,s,dayFactor,groundFilter){
     if(st.drawing){st.nearWhy="描画中";walk3dNearFail1340();return null;}
     if(arActive){st.nearWhy="AR";return null;}
     if(photoDragging){st.nearWhy="ドラッグ中";return null;}
-    if(mobileLensMode==="fisheye"){st.nearWhy="魚眼";return null;}
+    const fish1439=mobileLensMode==="fisheye";if(fish1439&&!walk3dFullOk1353()){st.nearWhy="魚眼：網の準備中か雲海";walk3dSchedule1334();return null;}   /* 【v1439】 */
     if(showBelowHorizon){st.nearWhy="地平線の下を透かす表示";return null;}
     const mesh=st.mesh,sky=st.sky;
     if(!mesh||!mesh.nearVao){st.nearWhy=st.building?"網を作成中":"網なし";walk3dSchedule1334();walk3dNearFail1340();return null;}
@@ -69596,8 +69740,8 @@ function walk3dNearDraw1340(ctx,s,dayFactor,groundFilter){
     if(mesh.key!==walk3dKey1334()&&!st.building)walk3dSchedule1334();   /* 古い網で描きつつ、今の場所で作り直す */
     const eyeZ=walk3dEyeZ1351(highDetailProjectionGround1246(realTerrainState.observerElevation||0));
     if(!Number.isFinite(eyeZ)){st.nearWhy="目の高さ不明";walk3dNearFail1340();return null;}
-    const c=walk3dDrawCore1340({eyeZ,dayFactor,groundFilter:String(groundFilter||"none"),full:walk3dFullOk1353()},
-      {sky,mesh,ex,ey,W,H,az:s.facingAz,alt:s.facingAlt,lat,lon});
+    const c=(fish1439?fishDraw1439:walk3dDrawCore1340)({eyeZ,dayFactor,groundFilter:String(groundFilter||"none"),full:walk3dFullOk1353()},
+      {sky,mesh,ex,ey,W,H,az:s.facingAz,alt:s.facingAlt,lat,lon},s);
     if(!c){st.nearWhy="描けなかった"+(st.nearErr?"："+st.nearErr:"");walk3dNearFail1340();return null;}
     st.nearUsed=true;st.nearWhy="";
     return c;
@@ -69721,7 +69865,7 @@ let walk3dCelEnv1348=null;
 function walk3dCelStash1348(E){walk3dCelEnv1348=E;}
 function walk3dCelLayer1348(g,W,H,az,alt){
   const E=walk3dCelEnv1348,st=walk3dState1334();
-  if(!E||!E.s||E.W!==W||E.H!==H||E.useDiagonalFisheye)return null;
+  if(!E||!E.s||E.W!==W||E.H!==H||!!E.useDiagonalFisheye!==(mobileLensMode==="fisheye"))return null;
   if(Math.abs(E.s.facingAz-az)>1e-9||Math.abs(E.s.facingAlt-alt)>1e-9)return null;
   const gl=g.gl;
   if(st.celSrc===E&&g.celTex)return true;
