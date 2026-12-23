@@ -11061,7 +11061,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1448-light";
+const APP_VERSION="1449-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",umedaskyClean:"梅田スカイビル",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama"],order:null,crash:null};
@@ -26207,11 +26207,15 @@ function skNear1429(){const q=skRel1429({x:25,y:-330});return Math.hypot(q[0],q[
    作っても次のコマで3Dの絵に置きかわるだけなのに、その間（数秒）固まっていた。空だけ細かく描き直し、地形の網は裏で作り直す。 */
 let skHi1447=false;
 function skPhone1447(drag){
-  if(!phone1409||!phoneSmooth1411||!himejiCleanOn||!walk3dOn1334||arActive||document.hidden)return false;
-  if(!(himejiBoat1428==="live"||himejiBoat1428==="time"&&playbackTimer===true&&!liveOn||skWindOn1445()))return false;
-  if(!skNear1429()||walkActive()||!drag&&(photoDragging||zoomActive1384())||camActive1386()||camRec1387.on||replay3dActive1381()||trainChaseOn||osmMapScreenOpen)return false;
-  const m=WALK3D_PHOTO_MODELS1358.find(x=>x.key==="himejiClean");if(!m||!m.dec||!m.dec.sk1428)return false;
-  const st=walk3dState1334();return !!(st.gl&&!st.gl.isContextLost()&&st.mesh&&st.mesh.nearVao&&st.sky&&st.progs.photoRes&&st.progs.photoRes.himejiClean&&st.progs.photoRes.himejiClean.ready)&&(skSeen1429()||playbackTimer===true);
+  if(phone1409&&!phoneSmooth1411||!walk3dOn1334||arActive||document.hidden)return false;
+  const play1449=playbackTimer===true&&!liveOn&&playbackMove1395&&!cloudSeaVisible&&!showBelowHorizon;   /* 【v1449】時間の再生中 */
+  const boat1449=himejiCleanOn&&(himejiBoat1428==="live"||himejiBoat1428==="time"&&play1449||skWindOn1445())&&skNear1429();
+  if(!play1449&&!boat1449)return false;
+  if(walkActive()||!drag&&(photoDragging||zoomActive1384())||camActive1386()||camRec1387.on||replay3dActive1381()||trainChaseOn||osmMapScreenOpen)return false;
+  const st=walk3dState1334();if(!(st.gl&&!st.gl.isContextLost()&&st.mesh&&st.mesh.nearVao&&st.sky&&st.progs))return false;
+  if(play1449&&!boat1449)return true;
+  const m=WALK3D_PHOTO_MODELS1358.find(x=>x.key==="himejiClean");if(!m||!m.dec||!m.dec.sk1428)return play1449;
+  return !!(st.progs.photoRes&&st.progs.photoRes.himejiClean&&st.progs.photoRes.himejiClean.ready)&&(skSeen1429()||playbackTimer===true);
 }
 function skResume1447(){const st=walk3dState1334(),r=skRun1429;r.on=true;r.last=0;st.usedSinceStop=true;st.last3d=true;r.def=-1;r.kept=(r.kept||0)+1;}
 /* 3Dだけで動いている間は、止まった絵で使う地形の板と画像（約75MB）をGPUから手放す。次に止まった絵を描くときに自動で作り直す */
@@ -26228,7 +26232,7 @@ function skSky1447(){   /* 空（雲・星・色）だけを細かく描き直�
   skHi1447=true;try{walk3dRefreshSky1342(fine?fine.az:+el.facingAz.value,fine?fine.alt:+el.facingAlt.value);}finally{skHi1447=false;}
 }
 function skCan1429(){
-  if(phone1409&&skRun1429.on&&skPhone1447()&&!walk3dSettle1344){const st=walk3dState1334();if(st.mesh.key!==walk3dKey1334()&&!st.building)walk3dSchedule1334();return true;}   /* 【v1447】網が古くても、描きながら裏で作り直す */
+  if(skRun1429.on&&skPhone1447()&&!walk3dSettle1344){const st=walk3dState1334();if(st.mesh.key!==walk3dKey1334()&&!st.building)walk3dSchedule1334();return true;}   /* 【v1447】網が古くても、描きながら裏で作り直す */
   if(!himejiCleanOn||!walk3dOn1334||arActive||document.hidden)return false;
   if(!(himejiBoat1428==="live"||himejiBoat1428==="time"&&playbackTimer===true&&!liveOn||skWindOn1445()))return false;
   if(!skNear1429()||walkActive()||photoDragging||camActive1386()||camRec1387.on||zoomActive1384()||walk3dSettle1344||replay3dActive1381()||trainChaseOn||osmMapScreenOpen)return false;
@@ -42322,7 +42326,7 @@ function worldMapRasterizeWater(layers,z,x,y,srcZ){
       if(ring.length<3)continue;
       c.moveTo(ring[0][0],ring[0][1]);
       for(let i=1;i<ring.length;i++)c.lineTo(ring[i][0],ring[i][1]);
-      c.closePath();any=true;
+      c.lineTo(ring[0][0],ring[0][1]);any=true;   /* 【v1449】 */
     }
   }
   if(!any)return out;
@@ -47698,8 +47702,8 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
     resultObj.observerWaterNearby=!!resultObj.observerAtSea||osmObserverWater.water;
     resultObj._osmObserverApplied=true;   // 【v822】当て直しが済んだ印。キャッシュ読み込み後の再実行を1度で止める
     resultObj.observerWaterEvidence={osm:osmObserverWater,coastline:null};
-    const osmBandProfiles=phone1409&&phoneSmooth1411?await computeOsmWaterFractionByBandSliced1411(lat,lon,LAND_WATER_MAX_KM,rings):computeOsmWaterFractionByBand(lat,lon,LAND_WATER_MAX_KM,rings);
-    const osmSegments=phone1409&&phoneSmooth1411?await computeOsmWaterSegmentsSliced1411(lat,lon,LAND_WATER_MAX_KM,rings):computeOsmWaterSegments(lat,lon,LAND_WATER_MAX_KM,rings);
+    const osmBandProfiles=phoneSmooth1411?await computeOsmWaterFractionByBandSliced1411(lat,lon,LAND_WATER_MAX_KM,rings):computeOsmWaterFractionByBand(lat,lon,LAND_WATER_MAX_KM,rings);
+    const osmSegments=phoneSmooth1411?await computeOsmWaterSegmentsSliced1411(lat,lon,LAND_WATER_MAX_KM,rings):computeOsmWaterSegments(lat,lon,LAND_WATER_MAX_KM,rings);
     const fallbackNear=(resultObj.waterNearKm||[]).slice();
     const fallbackFar=(resultObj.waterFarKm||[]).slice();
     resultObj.terrainLayers.forEach((layer,index)=>{
@@ -47739,7 +47743,7 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
     resultObj._osmWaterRingsCentre=[lat,lon];realTerrainState._osmWaterRingsCentre=[lat,lon];   /* 【v1038】 */
     resultObj._osmWaterRingsStale=false;realTerrainState._osmWaterRingsStale=false;
     // レイマーチ用グリッドも同じ規則で確定させる。水/陸の判定元を1箇所に保つ。
-    const wet1411=phone1409&&phoneSmooth1411?new Map():null;   /* 【v1411】先に細切れで調べ、最後に一度に書く */
+    const wet1411=phoneSmooth1411?new Map():null;   /* 【v1411】先に細切れで調べ、最後に一度に書く */
     if(wet1411)for(const grid of [resultObj.nearSurfaceGrid,resultObj.rayGrid])if(grid){let k=0;for(const row of grid){
       if(k++%4===0){const b=walk3dBreath1381();if(b)await b;}
       for(const p of row)if(p&&!p.baseNoData&&!p.baseKnown)wet1411.set(p,pointInWaterRings(p.lat,p.lon,rings));}}
@@ -47764,7 +47768,7 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
         const coastlineObserverWater=classifyObserverWaterNeighborhood(lat,lon,coastlineClassifier);
         resultObj.observerWaterEvidence.coastline=coastlineObserverWater;
         resultObj.observerWaterNearby=!!resultObj.observerAtSea||osmObserverWater.water||coastlineObserverWater.water;
-        coastlineSegments=phone1409&&phoneSmooth1411?await computeCoastlineSeaSegmentsSliced1411(lat,lon,coastlineClassifier):computeCoastlineSeaSegments(lat,lon,coastlineClassifier);
+        coastlineSegments=phoneSmooth1411?await computeCoastlineSeaSegmentsSliced1411(lat,lon,coastlineClassifier):computeCoastlineSeaSegments(lat,lon,coastlineClassifier);
         // 最大5kmまでに連続した海側区間がある方位を、背景水面専用の情報として保持する。
         // terrainLayers.waterProfileへは入れないため、海岸沿いの山・岬・山裾の形を変更しない。
         const rawCoastlineOpenSeaAz=coastlineSegments.nearKm.map(Number.isFinite);
@@ -47798,7 +47802,7 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
         // 水域ポリゴンや地形プロファイルは変更せず、海上の低いDEM片だけを識別するために使う。
         resultObj.coastlineSeaNearKm=coastlineSegments.nearKm.slice();
         resultObj.coastlineSeaFarKm=coastlineSegments.farKm.slice();
-        const coastlineBandProfiles=phone1409&&phoneSmooth1411?await computeCoastlineWaterFractionByBandSliced1411(lat,lon,LAND_WATER_MAX_KM,coastlineClassifier):computeCoastlineWaterFractionByBand(lat,lon,LAND_WATER_MAX_KM,coastlineClassifier);
+        const coastlineBandProfiles=phoneSmooth1411?await computeCoastlineWaterFractionByBandSliced1411(lat,lon,LAND_WATER_MAX_KM,coastlineClassifier):computeCoastlineWaterFractionByBand(lat,lon,LAND_WATER_MAX_KM,coastlineClassifier);
         // v303の強い海判定を水面プロファイルへ戻す。既存の湖水面は消さず、海だけを追加する。
         resultObj.terrainLayers.forEach((layer,index)=>{
           if(layer.min>=LAND_WATER_MAX_KM) return;
@@ -52089,9 +52093,30 @@ function celestialMwReflectionPaint1349(ctx,E){
         }
 
 }
+var keep3dOn1449=true,keep3dCall1449=false,keep3d1449={at:0,n:0,last:""};
+/* 【v1449】直前まで3Dで全体を描いていて、網だけが作り直し待ちのとき（止めた直後に写真や水域が届いたときなど）：
+   いつもの描き方だと、お城も桜もない古い地形が一瞬見えていた。網ができるまで今の網で3Dのまま描く。 */
+function keep3dDraw1449(ctx){
+  if(!keep3dOn1449||keep3dCall1449||walk3dSkyOnly1342||typeof photoCtx==="undefined"||ctx!==photoCtx||!walk3dOn1334||!walk3dFullOn1353)return false;
+  const q=keep3d1449;
+  try{
+    const st=walk3dState1334();
+    if(!st.shown1449||arActive||showBelowHorizon||photoDragging||camRec1387.on||!st.gl||st.gl.isContextLost()||!st.mesh||!st.mesh.rayVao||(typeof cloudSeaCoversGround==="function"&&cloudSeaCoversGround()))return false;
+    if(st.usedSinceStop&&!skRun1429.on&&!walk3dSettle1344&&!walkActive()&&skPhone1447()){skResume1447();}
+    if(skRun1429.on&&st.last3d&&skPhone1447()){keep3dCall1449=true;let ok=false;try{ok=walk3dTryDraw1334();}finally{keep3dCall1449=false;}if(ok){q.go=(q.go||0)+1;return true;}}
+    if(st.mesh.key===walk3dKey1334()){q.at=0;return false;}
+    const now=performance.now();if(!q.at)q.at=now;if(now-q.at>8000)return false;   /* いつまでも網ができないときは、いつもの描き方へ */
+    if(st.mesh.detailKey!==walk3dDetailKey1341())return false;
+    if(!st.building)walk3dSchedule1334();
+    const last=st.last3d;keep3dCall1449=true;let ok=false;try{ok=walk3dTryDraw1334();}finally{keep3dCall1449=false;st.last3d=last;}
+    if(!ok)return false;
+    q.n++;drawPhoto._terrainRenderKey=null;return true;
+  }catch(e){q.last=String(e&&e.message||e);return false;}
+}
 function drawPhoto(ctx,s){
   /* 【v1334】3Dで前進している間の通常の描き直しは、止まったときの描き直し（walk3dEndWalk1334）にまとめる。 */
   if(walk3dDefer1334(ctx))return;
+  if(keep3dDraw1449(ctx))return;   /* 【v1449】 */
   const f=terrainGridFrame1323();f.depth++;
   try{return drawPhotoInner1323(ctx,s);}
   finally{if(--f.depth===0){f.valid=false;f.result=undefined;f.key=null;}}
@@ -60100,6 +60125,7 @@ function drawPhotoInner1323(ctx,s){
       try{
         const near3d=walk3dNearDraw1340(ctx,s,dayFactor,groundFilter);
         drawPhoto._near3dShown1365=!!near3d;   /* 【v1365】 */
+        if(ctx===photoCtx)walk3dState1334().shown1449=!!near3d&&walk3dFullOk1353();   /* 【v1449】 */
         if(near3d){
           ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.filter="none";
           ctx.drawImage(near3d,0,0);
@@ -68374,7 +68400,8 @@ if(phone1409){let l=0;const f=t=>{if(l&&document.visibilityState==="visible")lon
 function walk3dBreath1381(){
   const phone=phone1409&&phoneSmooth1411;   /* 【v1411】スマホは8ミリ秒ごとに区切り、操作と描画を先に通す */
   if(phone){if(performance.now()-sliceAt1411<8)return null;}
-  else try{if(!driveLogReplayState1223?.playing)return null;}catch(e){return null;}
+  else try{if(!driveLogReplayState1223?.playing){   /* 【v1449】PC：画面が動いている間だけ、10ミリ秒ごとに区切る */
+    if(!phoneSmooth1411||!(skRun1429.on||playbackTimer===true||settleMoving1411())||performance.now()-sliceAt1411<10)return null;}}catch(e){return null;}
   return new Promise(resolve0=>{const resolve=()=>{sliceAt1411=performance.now();resolve0();};let done=false;const go=()=>{if(!done){done=true;resolve();}};
     requestAnimationFrame(()=>setTimeout(go,0));setTimeout(go,120);});
 }
@@ -68491,7 +68518,7 @@ function walk3dTryDraw1334(){
        向きや高さだけを変えるのは、この歩きで一度3Dを使ったあとだけ（その場の旋回は今までどおり）。 */
     /* 【v1343】その場の上昇・下降（F/V・自動の上昇下降）も3Dで描く。高さだけなので網はそのまま使える。 */
     /* 【v1347】その場の旋回・見上げ（A/D・W/S・左スティック）も3Dで描く。網は全方位なので、向きだけ変えて描ける。 */
-    if(!(walkForward!==0||walkStrafe!==0)&&!(st.usedSinceStop&&walkActive())&&!walk3dViewOnly1347()&&!replay3dCall1381)return walk3dNote1334("移動でない");
+    if(!(walkForward!==0||walkStrafe!==0)&&!(st.usedSinceStop&&walkActive())&&!walk3dViewOnly1347()&&!replay3dCall1381&&!keep3dCall1449)return walk3dNote1334("移動でない");
     const replay1381=driveLogReplayState1223;
     if(!replay3dOn1381&&(replay1381?.playing||replay1381?.follow))return walk3dNote1334("記録の再生中");   /* 【v1381】再生も3Dで描く */
     if(arActive)return walk3dNote1334("AR");
@@ -68507,7 +68534,7 @@ function walk3dTryDraw1334(){
     else if(sky.W===W&&sky.H===H&&Math.abs(sky.fovH-state.fovH)<=1e-9&&(Math.abs(sky.az-az)>1e-9||Math.abs(sky.alt-alt)>1e-9))walk3dRefreshSky1342(az,alt);
     /* 【v1381】再生では時刻・画角・画面の大きさも変わるので、そのときも空だけ描き直す */
     else if(Math.abs(sky.fovH-state.fovH)>1e-9&&sky.W===W&&sky.H===H)walk3dRefreshSky1342(az,alt);   /* 【v1384】ズーム：画角が変わったら空だけ描き直す */
-    else if((replay3dCall1381||camActive1386()||(playbackTimer&&playbackMove1395)||skRun1429.on)&&(sky.W!==W||sky.H!==H||sky.fovH!==state.fovH||sky.twilight!==state.twilight||sky.jd!==state.jd))walk3dRefreshSky1342(az,alt);
+    else if((replay3dCall1381||keep3dCall1449||camActive1386()||(playbackTimer&&playbackMove1395)||skRun1429.on)&&(sky.W!==W||sky.H!==H||sky.fovH!==state.fovH||sky.twilight!==state.twilight||sky.jd!==state.jd))walk3dRefreshSky1342(az,alt);
     if(sky.W!==W||sky.H!==H||Math.abs(sky.az-az)>1e-9||Math.abs(sky.alt-alt)>1e-9||Math.abs(sky.fovH-state.fovH)>1e-9)return walk3dNote1334("空の向きが違う");
     if(sky.twilight!==state.twilight)return walk3dNote1334("空の時刻が違う");
     const fish1439=mobileLensMode==="fisheye";if(!!sky.lensFisheye!==fish1439||fish1439&&sky.focal1439!==state.focalLength)return walk3dNote1334("空のレンズが違う");
@@ -68524,6 +68551,7 @@ function walk3dTryDraw1334(){
     if(walkForward!==0||walkStrafe!==0){walk3dAtlasAhead1345(lat,lon,az,speed1335);walk3dPhotoSync1345(mesh);}
     else if(replay3dCall1381||pilotOn)walk3dPhotoSync1345(mesh);
     const drawn1381=(fish1439?fishDraw1439:walk3dDrawCore1340)(null,{sky,mesh,ex,ey,W,H,az,alt,lat,lon});
+    if(drawn1381)st.shown1449=true;   /* 【v1449】 */
     gpu1410.hold=0;if(pace1410&&drawn1381)fenceSet1410(st.gl);
     if(drawn1381)miniLive1423();
     if(drawn1381&&replay1381)try{state.lat=lat;state.lon=lon;replay3dOverlay1381(W,H);}catch(e){st.lastError="軌跡: "+String(e&&e.message||e);}   /* 【v1381】 */
@@ -70289,20 +70317,23 @@ function cloudFlowProgs1448(G){
   k=one(k,"vec4 acc=vec4(0.0);","vec4 acc=vec4(0.0);vec2 aH=vec2(0.0);");
   k=one(k,"acc+=vec4(C,1.0-T)*far/uSmp;","acc+=vec4(C,1.0-T)*far/uSmp;aH+=vec2(clamp(hAt(rd*(td/wt)),0.0,1.0),1.0)*(1.0-T)*far/uSmp;");
   /* 画面に出す絵：2枚を動かして重ね、薄い雲と明るさの調整は今までと同じ式 */
-  let c=src.slice(0,vol)+"  if(uV.y>0.0&&shell(rd.z,uV.x)<90000.0){vec2 a,b;vec4 x=pick(uA,uAh,rd,uM.x,a),y=uM.z>0.0?pick(uB,uBh,rd,uM.y,b):vec4(0.0);float w=uM.z*b.x/max(1.0e-4,uM.z*b.x+(1.0-uM.z)*max(a.x,0.001));acc=uM.z>0.0?mix(x,y,w):x;}\n"+src.slice(cut);
-  c=one(c,"out vec4 o;","uniform sampler2D uA,uAh,uB,uBh;uniform vec3 uM;uniform vec2 uKs;uniform vec2 uGo;out vec4 o;");
-  c=one(c,"float hAt(vec3 p)",`vec2 kuv(vec3 rd,float h,float m){
+  let c=src.slice(0,vol)+"  if(uV.y>0.0&&shell(rd.z,uV.x)<90000.0){vec2 a,b;vec4 x=pick(uA,uAh,rd,uM.x,uKA,uSA,a),y=pick(uB,uBh,rd,uM.y,uKB,uSB,b);float wa=(1.0-uM.z)*a.x+1.0e-4*(a.x+1.0e-3),wb=uM.z*b.x+1.0e-4*b.x;acc=(x*wa+y*wb)/(wa+wb);}\n"+src.slice(cut);
+  c=one(c,"out vec4 o;","uniform sampler2D uA,uAh,uB,uBh;uniform vec3 uM;uniform mat3 uKA,uKB;uniform vec2 uSA,uSB;uniform vec2 uGo;out vec4 o;");
+  c=one(c,"float hAt(vec3 p)",`vec2 kuv(vec3 rd,float h,float m,mat3 K,vec2 S){
   vec3 p=rd*shell(rd.z,uV.x+h*uV.y);p.xy-=uGo*m;if(uMir>0.5)p.z=-p.z;
-  vec3 c=vec3(dot(p,uR),dot(p,uU),dot(p,uF));vec2 q;
+  vec3 c=vec3(dot(p,K[0]),dot(p,K[1]),dot(p,K[2]));vec2 q;
   if(uFish>0.5){float r=sqrt(max(0.0,(1.0-c.z/length(c))*0.5));q=c.xy/max(length(c.xy),1.0e-6)*r;}else q=c.xy/max(c.z,1.0e-3);
-  return q*uKs+0.5;}
-vec4 pick(sampler2D t,sampler2D th,vec3 rd,float m,out vec2 ok){
-  float h=0.3;vec2 u=vec2(0.5);for(int i=0;i<4;i++){u=kuv(rd,h,m);vec2 z=textureLod(th,u,0.0).rg;if(z.g>0.003)h=z.r/z.g;}
-  vec2 e=min(u,1.0-u);ok=vec2(sat(min(e.x,e.y)*60.0+0.3),h);return textureLod(t,u,0.0);}
+  return uFish<0.5&&c.z<=0.0?vec2(-1.0):q*S+0.5;}
+vec4 pick(sampler2D t,sampler2D th,vec3 rd,float m,mat3 K,vec2 S,out vec2 ok){
+  float h=0.3;vec2 u=vec2(0.5);for(int i=0;i<4;i++){u=kuv(rd,h,m,K,S);vec2 z=textureLod(th,u,0.0).rg;if(z.g>0.003)h=z.r/z.g;}
+  vec2 e=min(u,1.0-u);ok=vec2(sat(min(e.x,e.y)*40.0),h);return textureLod(t,u,0.0);}
 float hAt(vec3 p)`);
   const soft=G.mk1448(`#version 300 es
-precision highp float;uniform sampler2D uT,uH;layout(location=0) out vec4 o;layout(location=1) out vec4 oH;
-void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;o=vec4(0.0);oH=vec4(0.0);
+precision highp float;uniform sampler2D uT,uH;uniform float uQ;layout(location=0) out vec4 o;layout(location=1) out vec4 oH;
+void main(){
+  if(uQ<0.999){vec2 z=vec2(textureSize(uT,0)),e=floor(z*uQ)-1.0,c=gl_FragCoord.xy*uQ;o=vec4(0.0);oH=vec4(0.0);
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec2 q=clamp(c+vec2(x,y),vec2(0.5),e)/z;o+=textureLod(uT,q,0.0);oH+=textureLod(uH,q,0.0);}o/=9.0;oH/=9.0;return;}
+  ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;o=vec4(0.0);oH=vec4(0.0);
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(p+ivec2(x,y),ivec2(0),m);o+=texelFetch(uT,q,0);oH+=texelFetch(uH,q,0);}o/=9.0;oH/=9.0;}`);
   return G.flow={key:G.mk1448(k),comp:G.mk1448(c),soft,slot:[null,null]};
 }
@@ -70322,46 +70353,85 @@ function cloudFlowFree1448(gl,k){for(const t of k?[k.raw,k.a,k.b,k.w]:[])if(t){g
 function cloudFlowDrop1448(){
   try{const G=cloudGl1441;if(!G||!G.flow)return;const lost=G.gl.isContextLost();G.flow.slot=G.flow.slot.map(k=>{if(k&&!lost)cloudFlowFree1448(G.gl,k);return null;});}catch(e){}
 }
-/* 描けたら {w,h}（板の左下に絵がある）。使わないコマは null */
+const cloudBasis1449=(az,alt)=>{const F=toVec(az,alt),R=[cos(az),-sin(az),0];return {R,U:cross(R,F),F};};
+/* 今の画面の縁8点と中央が、どちらかの絵に入っているか */
+function cloudCover1449(k,c,sec,W,H,scale,fish,mirror,go,V){
+  if(fish)return true;   /* 魚眼は空の半分を丸ごと写すので、外れは縁だけ */
+  const T=k.two?[k.a,k.b]:[k.a];
+  for(const x of [-.5,0,.5])for(const y of [-.5,0,.5]){
+    const q=[x*W/scale,y*H/scale],d=[0,1,2].map(i=>c.F[i]+c.R[i]*q[0]+c.U[i]*q[1]);if(mirror)d[2]=-d[2];
+    const l=Math.hypot(...d);d.forEach((v,i)=>d[i]=v/l);if(d[2]<.02)continue;
+    let ok=false;for(const t of T){
+      const D=Math.min(60000,(V[0]+V[1]*.3)/d[2]),m=sec-t.sec,p=[d[0]*D-go[0]*m,d[1]*D-go[1]*m,(mirror?-1:1)*d[2]*D],dot=v=>p[0]*v[0]+p[1]*v[1]+p[2]*v[2],z=dot(t.b.F);
+      if(z<=0)continue;if(Math.abs(dot(t.b.R)/z*t.px/t.w)<.5&&Math.abs(dot(t.b.U)/z*t.px/t.h)<.5){ok=true;break;}}
+    if(!ok)return false;}
+  return true;
+}
+/* 描けたら {w,h}（板の左下に絵がある）。使わないコマは null。
+   【v1449】向きを変えている間も使う：これから向く方向を少し広めに作っておき、回しながら読む。 */
 function cloudFlow1448(G,s,view,W,H,w0,h0,scale,fish,mirror,smp,U){
   if(!cloudFlowOn1448||cloudFlowErr1448)return null;
-  const {gl,canvas}=G,Q=CLOUD_FLOW1448,sec=(s.jd-2460000.5)*86400,m=mirror?1:0;
+  const {gl,canvas}=G,Q=CLOUD_FLOW1448,sec=(s.jd-2460000.5)*86400,m=mirror?1:0,sky=cloudSky1441,V=CLOUD_KIND1441[sky.kind].vol;
   try{
-    const f=cloudFlowProgs1448(G);let k=f.slot[m];
-    const d=k?sec-k.sec:0;
-    if(!k||k.view!==view){   /* 向きや設定が変わったばかり：このコマは今までの描き方 */
-      if(!k)k=f.slot[m]={};k.view=view;k.sec=sec;k.run=false;return null;}
-    k.sec=sec;
-    if(!d||Math.abs(d)>Q.jump){k.run=false;return null;}
-    const w=Math.min(W,Math.round(w0*Q.fine)),h=Math.min(H,Math.round(h0*Q.fine)),kw=Math.round(w*(1+2*Q.margin)),kh=Math.round(h*(1+2*Q.margin)),px=scale*w/W;
-    if(!k.raw||k.raw.w!==kw||k.raw.h!==kh){cloudFlowFree1448(gl,k);k.raw=cloudFlowTex1448(gl,kw,kh);k.a=cloudFlowTex1448(gl,kw,kh);k.b=cloudFlowTex1448(gl,kw,kh);k.w=cloudFlowTex1448(gl,kw,kh);k.run=false;}
-    const dir=Math.sign(d),n0=k.run&&k.dir===dir;k.dt=n0?k.dt*.8+Math.abs(d)*.2:Math.abs(d);
-    const step=()=>dir*k.dt*clamp(Math.min(Q.sec,Q.drift/Math.max(1,cloudSky1441.speed))/k.dt,k.dt>30?3:Q.min,Q.max);
-    /* その時刻の太陽で照らす */
-    const at=t=>{const jd=s.jd+(t-sec)/86400;try{return Object.assign({},s,{jd,sunAltAz:celestialGeometricAltAz1322(sunPosition(jd),jd,state.lat,state.lon)});}catch(e){return Object.assign({},s,{jd});}};
+    const f=cloudFlowProgs1448(G);let k=f.slot[m];const az=+s.facingAz,alt=+s.facingAlt;
+    if(!k||k.view!==view){   /* 設定や画角が変わったばかり：このコマは今までの描き方 */
+      if(!k)k=f.slot[m]={};k.view=view;k.sec=sec;k.az=az;k.alt=alt;k.run=false;k.rs=k.ra=k.re=0;return null;}
+    const ds=sec-k.sec,da=((az-k.az)%360+540)%360-180,de=alt-k.alt;k.sec=sec;k.az=az;k.alt=alt;
+    if(!ds&&!da&&!de)return null;
+    if(Math.abs(ds)>Q.jump||Math.abs(da)>20||Math.abs(de)>20){k.run=false;return null;}
+    const mix=(a,b)=>k.run&&a*b>0?a*.7+b*.3:b;
+    /* 1コマだけ大きく飛んだ（引っかかり）：流れの速さの見積もりは変えない。続けて大きいなら速さの設定が変わったとみて作り直す */
+    const leap=k.run&&k.rs*ds>0&&Math.abs(ds)>Math.abs(k.rs)*4;if(leap&&k.leap)k.run=false;k.leap=leap&&k.run;
+    if(!k.leap)k.rs=ds&&k.run&&k.rs*ds>0?k.rs*.8+ds*.2:ds;k.ra=mix(k.ra,da);k.re=mix(k.re,de);
+    const w=Math.min(W,Math.round(w0*Q.fine)),h=Math.min(H,Math.round(h0*Q.fine)),px=scale*w/W;let kw=Math.round(w*(1+2*Q.margin)),kh=Math.round(h*(1+2*Q.margin));
+    if(k.raw&&(da||de)&&k.raw.w>kw*.75&&k.raw.w<kw*1.35){kw=k.raw.w;kh=k.raw.h;}   /* 見上げ中は必要な画素数が少しずつ変わる：板は作り直さない */
+    if(!k.raw||k.raw.w!==kw||k.raw.h!==kh){cloudFlowFree1448(gl,k);for(const n of ["raw","a","b","w"])k[n]=cloudFlowTex1448(gl,kw,kh);k.run=false;}
+    /* コマが飛んで、手元の絵の時刻から離れすぎた：引き伸ばすと雲が崩れるので作り直す */
+    if(k.run&&k.have&&(k.two?[k.a,k.b]:[k.a]).some(t=>Math.abs(sec-t.sec)>t.span*1.5+8)){k.run=false;k.rs=0;cloudInfo1441.flowMiss=(cloudInfo1441.flowMiss||0)+1;return null;}
+    if(!k.run){k.run=true;k.have=k.two=false;k.job=null;}
+    /* 1コマで画面の何割動くか */
+    const turn=Math.max(Math.abs(k.ra)*Math.max(.15,Math.cos(alt*D2R))*D2R*scale/W,Math.abs(k.re)*D2R*scale/H),turning=!!(da||de),wide=fish?1:1.4;
+    const plan=()=>{const ns=k.rs?Math.min(Q.sec,Q.drift/Math.max(1,sky.speed))/Math.abs(k.rs):Q.max,lo=Math.abs(k.rs)>30?3:Q.min;
+      const N=Math.round(turning?clamp(Math.min(ns,.2/Math.max(1e-6,turn)),2,10):clamp(ns,lo,Q.max));
+      const t=sec+k.rs*2*N,ja=turning?az+k.ra*2*N:az,je=turning?clamp(alt+k.re*2*N,-89,89):alt,jd=s.jd+(t-sec)/86400;let q=Object.assign({},s,{jd,facingAz:ja,facingAlt:je});
+      try{q.sunAltAz=celestialGeometricAltAz1322(sunPosition(jd),jd,state.lat,state.lon);}catch(e){}
+      return {s:q,az:ja,alt:je,sec:t,b:cloudBasis1449(ja,je),px:scale*kw/W/(turning?wide:1+2*Q.margin),turning,N,n:0,y:0,span:N*Math.abs(k.rs)};};
     const rows=(job,y1)=>{if(y1<=job.y)return;gl.bindFramebuffer(gl.FRAMEBUFFER,k.raw.fb);gl.viewport(0,0,kw,kh);gl.disable(gl.BLEND);gl.useProgram(f.key.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,G.tex);
-      U(f.key.L,job.s,kw,kh,px,smp,true);gl.enable(gl.SCISSOR_TEST);/* 計算は低い空ほど重いので、縦の帯に分ける。左右の偏りもならすため4か所を同時に進める */
+      U(f.key.L,job.s,kw,kh,job.px,smp,true);gl.enable(gl.SCISSOR_TEST);
+      /* 計算は低い空ほど重いので、縦の帯に分ける。左右の偏りもならすため4か所を同時に進める */
       for(let i=0;i<4;i++){const x0=Math.floor(kw*i/4),n=Math.floor(kw*(i+1)/4)-x0,a=Math.round(n*job.y/100),b=Math.round(n*y1/100);if(b>a){gl.scissor(x0+a,0,b-a,kh);gl.drawArrays(gl.TRIANGLES,0,3);}}gl.disable(gl.SCISSOR_TEST);job.y=y1;};
-    const done=(job,t)=>{rows(job,100);gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);gl.viewport(0,0,kw,kh);gl.useProgram(f.soft.p);
-      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,k.raw.c);gl.uniform1i(f.soft.L.uT,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,k.raw.z);gl.uniform1i(f.soft.L.uH,2);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0);t.sec=job.t;};
-    const job=(t,from,to)=>({t,s:at(t),y:0,from,to});
-    if(n0&&dir*(sec-k.job.t)>=0)k.run=false;   /* 次の絵の時刻を通り越した */
-    if(!n0||!k.run){const j=job(sec);done(j,k.a);k.run=true;k.dir=dir;k.two=false;const p=step();k.job=job(sec+p*2,sec,sec+p);}
-    else{
-      const j=k.job,q=(sec-j.from)/(j.to-j.from);
-      if(q>=1){done(j,k.w);const old=k.a;if(k.two){k.a=k.b;k.b=k.w;k.w=old;}else{const b=k.b;k.b=k.w;k.w=b;k.two=true;}
-        k.f0=sec;k.job=job(k.b.sec+step(),sec,k.b.sec);}
-      else rows(j,Math.min(100,100*q));
-    }
+    const soft=(t,job,zoom)=>{gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);gl.viewport(0,0,kw,kh);gl.useProgram(f.soft.p);
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,k.raw.c);gl.uniform1i(f.soft.L.uT,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,k.raw.z);gl.uniform1i(f.soft.L.uH,2);gl.uniform1f(f.soft.L.uQ,zoom);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0);t.sec=job.sec;t.b=job.b;t.px=job.px;t.span=job.span;};
+    const done=(job,t)=>{rows(job,100);soft(t,job,1);};
+    /* 回し始め：これから数コマ使う広めの絵を1枚だけ、少ない画素ですぐ作る（1コマ分の計算量） */
+    const seed=()=>{const o=plan(),z=.62,sw=Math.round(kw*z),sh=Math.round(kh*z),ja=az+k.ra*o.N*.55,je=clamp(alt+k.re*o.N*.55,-89,89),q=Object.assign({},s,{facingAz:ja,facingAlt:je});o.s=q;o.sec=sec;o.span*=1.5;/* この1枚は次の2枚がそろうまで使う */o.b=cloudBasis1449(ja,je);
+      gl.bindFramebuffer(gl.FRAMEBUFFER,k.raw.fb);gl.viewport(0,0,sw,sh);gl.disable(gl.BLEND);gl.useProgram(f.key.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,G.tex);
+      U(f.key.L,q,sw,sh,o.px*sw/kw,smp,true);gl.enable(gl.SCISSOR_TEST);gl.scissor(0,0,sw,sh);gl.drawArrays(gl.TRIANGLES,0,3);gl.disable(gl.SCISSOR_TEST);soft(k.a,o,sw/kw);k.have=true;k.two=false;k.job=null;};
+    /* 回し始めた・止めた・逆へ回した：作りかけの絵が、これから向く方向と大きく違うときは作り直す */
+    k.calm=turning?0:(k.calm||0)+1;
+    if(k.job&&Math.abs(k.job.sec-sec-k.rs*(2*k.job.N-k.job.n))>k.job.N*Math.abs(k.rs)+8)k.job=null;   /* 作りかけの絵の時刻が、これから要る時刻と大きく違う */
+    if(k.job){const o=k.job,l=2*o.N-o.n,ga=((az+k.ra*l*(turning?1:0)-o.az)%360+540)%360-180,ge=alt+k.re*l*(turning?1:0)-o.alt;
+      const off=Math.max(Math.abs(ga)*Math.max(.15,Math.cos(alt*D2R))*D2R*scale/W,Math.abs(ge)*D2R*scale/H);
+      if(turning?(!o.turning||off>.3):(k.calm>=2&&(o.turning||off>1e-6)))k.job=null;}
+    const go=[-sin(sky.wind)*sky.speed,-cos(sky.wind)*sky.speed],now=cloudBasis1449(az,alt),cover=()=>k.have&&cloudCover1449(k,now,sec,W,H,scale,fish,mirror,go,V);
+    if(k.rest>0)k.rest--;else if(turning&&!cover()){seed();if(!cover())k.rest=12;}   /* 足りないときは、しばらく今までの描き方 */
+    if(!k.job)k.job=plan();
+    const j=k.job;j.n++;
+    if(j.n>=j.N){
+      if(!k.have){done(j,k.a);k.have=true;}
+      else{done(j,k.w);const old=k.a;if(k.two){k.a=k.b;k.b=k.w;k.w=old;}else{const b=k.b;k.b=k.w;k.w=b;k.two=true;}}
+      k.job=plan();
+    }else rows(j,100*j.n/j.N);
+    if(!cover()){cloudInfo1441.flowMiss=(cloudInfo1441.flowMiss||0)+1;return null;}
     /* 画面に出す */
     const need=(G.last1447||(G.last1447=[]));need[m]=[w,h];const nw=Math.max(...need.filter(q=>q).map(q=>q[0])),nh=Math.max(...need.filter(q=>q).map(q=>q[1]));
     if(canvas.width<w||canvas.height<h||canvas.width*canvas.height>nw*nh*2.5){canvas.width=nw;canvas.height=nh;}
-    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.disable(gl.BLEND);gl.useProgram(f.comp.p);const L=f.comp.L;U(L,s,w,h,px,1);
-    [[k.a.c,"uA"],[k.a.z,"uAh"],[k.b.c,"uB"],[k.b.z,"uBh"]].forEach(([t,u],i)=>{gl.activeTexture(gl.TEXTURE1+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(L[u],1+i);});
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.disable(gl.BLEND);gl.useProgram(f.comp.p);const L=f.comp.L,B=k.two?k.b:k.a;U(L,s,w,h,px,1);
+    [[k.a.c,"uA"],[k.a.z,"uAh"],[B.c,"uB"],[B.z,"uBh"]].forEach(([t,u],i)=>{gl.activeTexture(gl.TEXTURE1+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(L[u],1+i);});
     gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,G.tex);
-    const go=cloudSky1441.speed,wd=[-sin(cloudSky1441.wind),-cos(cloudSky1441.wind)];
-    gl.uniform2f(L.uGo,wd[0]*go,wd[1]*go);gl.uniform2f(L.uKs,px/kw,px/kh);
-    gl.uniform3f(L.uM,sec-k.a.sec,k.two?sec-k.b.sec:0,k.two?clamp((sec-k.f0)/((k.b.sec-k.f0)||1e-9),0,1):0);
+    gl.uniform2f(L.uGo,go[0],go[1]);
+    for(const [n,t] of [["A",k.a],["B",B]]){gl.uniformMatrix3fv(L["uK"+n],false,new Float32Array([...t.b.R,...t.b.U,...t.b.F]));gl.uniform2f(L["uS"+n],t.px/kw,t.px/kh);}
+    gl.uniform3f(L.uM,sec-k.a.sec,sec-B.sec,k.two?clamp(k.job.n/k.job.N,0,1):0);
     gl.drawArrays(gl.TRIANGLES,0,3);
     cloudInfo1441.flow=(cloudInfo1441.flow||0)+1;
     return {w,h};
@@ -70573,7 +70643,7 @@ function cloudSkyImage1441(s,W,H,scale,fish,mirror,low){
   gl.uniform4f(L.uW,per(r(1)*37-wd[0]*m),per(r(2)*37-wd[1]*m),per(r(3)+sec/30000),per(-sec/9000));
   gl.uniform3f(L.uSh,...(S||[0,1,0]));gl.uniform2f(L.uWd,wd[0],wd[1]);u3("uSd",[r(4),r(5),r(6)]);
   };
-  if(low&&K.vol){const v=cloudFlow1448(G,s,[W,H,scale.toFixed(4),fish,s.facingAz,s.facingAlt,JSON.stringify(c),s.lp?.base].join("|"),W,H,w,h,scale,fish,mirror,smp,setU);if(v)return cloudOut1448(G,keep,key,v.w,v.h,low,t0);}
+  if(low&&K.vol){const v=cloudFlow1448(G,s,[W,H,scale.toFixed(4),fish,JSON.stringify(c),(+s.lp?.base||0).toFixed(2)].join("|"),W,H,w,h,scale,fish,mirror,smp,setU);if(v)return cloudOut1448(G,keep,key,v.w,v.h,low,t0);}
   else if(!low&&!mirror){cloudFlowDrop1448();
     /* 再生を押した瞬間に引っかからないよう、止まっているうちに準備しておく */
     if(K.vol&&!G.flow&&!G.soon1448&&cloudFlowOn1448&&!cloudFlowErr1448){G.soon1448=true;setTimeout(()=>{try{if(cloudGl1441===G&&!gl.isContextLost())cloudFlowProgs1448(G);}catch(e){cloudFlowErr1448=String(e&&e.message||e);}},500);}}
