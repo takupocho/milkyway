@@ -11061,7 +11061,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1447-light";
+const APP_VERSION="1448-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",umedaskyClean:"梅田スカイビル",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama"],order:null,crash:null};
@@ -70270,6 +70270,103 @@ function cloudSkyLoad1441(v){
     for(const [k,a,b] of [["amount",5,100],["speed",0,40],["wind",0,350],["seed",1,9999]])if(Number.isFinite(+v[k]))o[k]=clamp(Math.round(+v[k]),a,b);}
   return o;
 }
+/* ═════ 【v1448】流れる雲を軽く ═════
+   時刻を続けて進めている間は、雲を毎コマ全部は計算しない。少し先の時刻の雲を何コマかに分けて裏で作り、
+   間のコマは、できている2枚を「風の速さ×雲の高さ」どおりに動かして重ねる。浮いた分は画素数に回す。
+   すじ雲・うす雲は軽いので毎コマ計算する。向き・設定が変わったコマは今までの描き方（cloudSkyImage1441）。 */
+var cloudFlowOn1448=true,cloudFlowErr1448="";
+const CLOUD_FLOW1448={fine:1.5,margin:.05,min:4,max:16,sec:40,drift:420,jump:400};
+function cloudFlowProgs1448(G){
+  if(G.flow)return G.flow;
+  const gl=G.gl;if(!gl.getExtension("EXT_color_buffer_float")&&!gl.getExtension("EXT_color_buffer_half_float"))throw new Error("半精度の板なし");
+  const src=G.src1448,cut=src.indexOf("  if(uSh.x>0.5){vec4 s=sheet(rd,cs)"),vol=src.indexOf("  if(uV.y>0.0){\n    float t0=shell");
+  if(cut<0||vol<0)throw new Error("雲の式の区切りなし");
+  const one=(t,a,b)=>{if(!t.includes(a))throw new Error("雲の式："+a.slice(0,30));return t.split(a).join(b);};
+  /* 裏で作る絵：立体の雲だけ。2枚目に、見えている所の高さ（雲の底0〜てっぺん1）を入れる */
+  let k=src.slice(0,cut)+"  o=acc;oH=vec4(aH,0.0,0.0);\n}";
+  k=one(k,"out vec4 o;","layout(location=0) out vec4 o;layout(location=1) out vec4 oH;");
+  k=one(k,"o=vec4(0.0);return;","o=vec4(0.0);oH=vec4(0.0);return;");
+  k=one(k,"vec4 acc=vec4(0.0);","vec4 acc=vec4(0.0);vec2 aH=vec2(0.0);");
+  k=one(k,"acc+=vec4(C,1.0-T)*far/uSmp;","acc+=vec4(C,1.0-T)*far/uSmp;aH+=vec2(clamp(hAt(rd*(td/wt)),0.0,1.0),1.0)*(1.0-T)*far/uSmp;");
+  /* 画面に出す絵：2枚を動かして重ね、薄い雲と明るさの調整は今までと同じ式 */
+  let c=src.slice(0,vol)+"  if(uV.y>0.0&&shell(rd.z,uV.x)<90000.0){vec2 a,b;vec4 x=pick(uA,uAh,rd,uM.x,a),y=uM.z>0.0?pick(uB,uBh,rd,uM.y,b):vec4(0.0);float w=uM.z*b.x/max(1.0e-4,uM.z*b.x+(1.0-uM.z)*max(a.x,0.001));acc=uM.z>0.0?mix(x,y,w):x;}\n"+src.slice(cut);
+  c=one(c,"out vec4 o;","uniform sampler2D uA,uAh,uB,uBh;uniform vec3 uM;uniform vec2 uKs;uniform vec2 uGo;out vec4 o;");
+  c=one(c,"float hAt(vec3 p)",`vec2 kuv(vec3 rd,float h,float m){
+  vec3 p=rd*shell(rd.z,uV.x+h*uV.y);p.xy-=uGo*m;if(uMir>0.5)p.z=-p.z;
+  vec3 c=vec3(dot(p,uR),dot(p,uU),dot(p,uF));vec2 q;
+  if(uFish>0.5){float r=sqrt(max(0.0,(1.0-c.z/length(c))*0.5));q=c.xy/max(length(c.xy),1.0e-6)*r;}else q=c.xy/max(c.z,1.0e-3);
+  return q*uKs+0.5;}
+vec4 pick(sampler2D t,sampler2D th,vec3 rd,float m,out vec2 ok){
+  float h=0.3;vec2 u=vec2(0.5);for(int i=0;i<4;i++){u=kuv(rd,h,m);vec2 z=textureLod(th,u,0.0).rg;if(z.g>0.003)h=z.r/z.g;}
+  vec2 e=min(u,1.0-u);ok=vec2(sat(min(e.x,e.y)*60.0+0.3),h);return textureLod(t,u,0.0);}
+float hAt(vec3 p)`);
+  const soft=G.mk1448(`#version 300 es
+precision highp float;uniform sampler2D uT,uH;layout(location=0) out vec4 o;layout(location=1) out vec4 oH;
+void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;o=vec4(0.0);oH=vec4(0.0);
+  for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){ivec2 q=clamp(p+ivec2(x,y),ivec2(0),m);o+=texelFetch(uT,q,0);oH+=texelFetch(uH,q,0);}o/=9.0;oH/=9.0;}`);
+  return G.flow={key:G.mk1448(k),comp:G.mk1448(c),soft,slot:[null,null]};
+}
+function cloudFlowTex1448(gl,w,h){
+  const t={w,h,fb:gl.createFramebuffer(),c:gl.createTexture(),z:gl.createTexture()};
+  gl.activeTexture(gl.TEXTURE1);
+  for(const [x,f] of [[t.c,gl.RGBA16F],[t.z,gl.RG16F]]){gl.bindTexture(gl.TEXTURE_2D,x);gl.texStorage2D(gl.TEXTURE_2D,1,f,w,h);
+    for(const [k,v] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,k,v);}
+  gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,t.c,0);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT1,gl.TEXTURE_2D,t.z,0);
+  gl.drawBuffers([gl.COLOR_ATTACHMENT0,gl.COLOR_ATTACHMENT1]);
+  const ok=gl.checkFramebufferStatus(gl.FRAMEBUFFER)===gl.FRAMEBUFFER_COMPLETE;gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0);
+  if(!ok)throw new Error("半精度の板が使えない");return t;
+}
+function cloudFlowFree1448(gl,k){for(const t of k?[k.raw,k.a,k.b,k.w]:[])if(t){gl.deleteFramebuffer(t.fb);gl.deleteTexture(t.c);gl.deleteTexture(t.z);}}
+/* 雲を消した・止まった絵にしたとき、板を手放す */
+function cloudFlowDrop1448(){
+  try{const G=cloudGl1441;if(!G||!G.flow)return;const lost=G.gl.isContextLost();G.flow.slot=G.flow.slot.map(k=>{if(k&&!lost)cloudFlowFree1448(G.gl,k);return null;});}catch(e){}
+}
+/* 描けたら {w,h}（板の左下に絵がある）。使わないコマは null */
+function cloudFlow1448(G,s,view,W,H,w0,h0,scale,fish,mirror,smp,U){
+  if(!cloudFlowOn1448||cloudFlowErr1448)return null;
+  const {gl,canvas}=G,Q=CLOUD_FLOW1448,sec=(s.jd-2460000.5)*86400,m=mirror?1:0;
+  try{
+    const f=cloudFlowProgs1448(G);let k=f.slot[m];
+    const d=k?sec-k.sec:0;
+    if(!k||k.view!==view){   /* 向きや設定が変わったばかり：このコマは今までの描き方 */
+      if(!k)k=f.slot[m]={};k.view=view;k.sec=sec;k.run=false;return null;}
+    k.sec=sec;
+    if(!d||Math.abs(d)>Q.jump){k.run=false;return null;}
+    const w=Math.min(W,Math.round(w0*Q.fine)),h=Math.min(H,Math.round(h0*Q.fine)),kw=Math.round(w*(1+2*Q.margin)),kh=Math.round(h*(1+2*Q.margin)),px=scale*w/W;
+    if(!k.raw||k.raw.w!==kw||k.raw.h!==kh){cloudFlowFree1448(gl,k);k.raw=cloudFlowTex1448(gl,kw,kh);k.a=cloudFlowTex1448(gl,kw,kh);k.b=cloudFlowTex1448(gl,kw,kh);k.w=cloudFlowTex1448(gl,kw,kh);k.run=false;}
+    const dir=Math.sign(d),n0=k.run&&k.dir===dir;k.dt=n0?k.dt*.8+Math.abs(d)*.2:Math.abs(d);
+    const step=()=>dir*k.dt*clamp(Math.min(Q.sec,Q.drift/Math.max(1,cloudSky1441.speed))/k.dt,k.dt>30?3:Q.min,Q.max);
+    /* その時刻の太陽で照らす */
+    const at=t=>{const jd=s.jd+(t-sec)/86400;try{return Object.assign({},s,{jd,sunAltAz:celestialGeometricAltAz1322(sunPosition(jd),jd,state.lat,state.lon)});}catch(e){return Object.assign({},s,{jd});}};
+    const rows=(job,y1)=>{if(y1<=job.y)return;gl.bindFramebuffer(gl.FRAMEBUFFER,k.raw.fb);gl.viewport(0,0,kw,kh);gl.disable(gl.BLEND);gl.useProgram(f.key.p);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,G.tex);
+      U(f.key.L,job.s,kw,kh,px,smp,true);gl.enable(gl.SCISSOR_TEST);/* 計算は低い空ほど重いので、縦の帯に分ける。左右の偏りもならすため4か所を同時に進める */
+      for(let i=0;i<4;i++){const x0=Math.floor(kw*i/4),n=Math.floor(kw*(i+1)/4)-x0,a=Math.round(n*job.y/100),b=Math.round(n*y1/100);if(b>a){gl.scissor(x0+a,0,b-a,kh);gl.drawArrays(gl.TRIANGLES,0,3);}}gl.disable(gl.SCISSOR_TEST);job.y=y1;};
+    const done=(job,t)=>{rows(job,100);gl.bindFramebuffer(gl.FRAMEBUFFER,t.fb);gl.viewport(0,0,kw,kh);gl.useProgram(f.soft.p);
+      gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,k.raw.c);gl.uniform1i(f.soft.L.uT,1);gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,k.raw.z);gl.uniform1i(f.soft.L.uH,2);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0);t.sec=job.t;};
+    const job=(t,from,to)=>({t,s:at(t),y:0,from,to});
+    if(n0&&dir*(sec-k.job.t)>=0)k.run=false;   /* 次の絵の時刻を通り越した */
+    if(!n0||!k.run){const j=job(sec);done(j,k.a);k.run=true;k.dir=dir;k.two=false;const p=step();k.job=job(sec+p*2,sec,sec+p);}
+    else{
+      const j=k.job,q=(sec-j.from)/(j.to-j.from);
+      if(q>=1){done(j,k.w);const old=k.a;if(k.two){k.a=k.b;k.b=k.w;k.w=old;}else{const b=k.b;k.b=k.w;k.w=b;k.two=true;}
+        k.f0=sec;k.job=job(k.b.sec+step(),sec,k.b.sec);}
+      else rows(j,Math.min(100,100*q));
+    }
+    /* 画面に出す */
+    const need=(G.last1447||(G.last1447=[]));need[m]=[w,h];const nw=Math.max(...need.filter(q=>q).map(q=>q[0])),nh=Math.max(...need.filter(q=>q).map(q=>q[1]));
+    if(canvas.width<w||canvas.height<h||canvas.width*canvas.height>nw*nh*2.5){canvas.width=nw;canvas.height=nh;}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,w,h);gl.disable(gl.BLEND);gl.useProgram(f.comp.p);const L=f.comp.L;U(L,s,w,h,px,1);
+    [[k.a.c,"uA"],[k.a.z,"uAh"],[k.b.c,"uB"],[k.b.z,"uBh"]].forEach(([t,u],i)=>{gl.activeTexture(gl.TEXTURE1+i);gl.bindTexture(gl.TEXTURE_2D,t);gl.uniform1i(L[u],1+i);});
+    gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,G.tex);
+    const go=cloudSky1441.speed,wd=[-sin(cloudSky1441.wind),-cos(cloudSky1441.wind)];
+    gl.uniform2f(L.uGo,wd[0]*go,wd[1]*go);gl.uniform2f(L.uKs,px/kw,px/kh);
+    gl.uniform3f(L.uM,sec-k.a.sec,k.two?sec-k.b.sec:0,k.two?clamp((sec-k.f0)/((k.b.sec-k.f0)||1e-9),0,1):0);
+    gl.drawArrays(gl.TRIANGLES,0,3);
+    cloudInfo1441.flow=(cloudInfo1441.flow||0)+1;
+    return {w,h};
+  }catch(e){cloudFlowErr1448=String(e&&e.message||e);cloudFlowDrop1448();try{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.disable(gl.SCISSOR_TEST);gl.activeTexture(gl.TEXTURE0);}catch(_){}console.warn("[cloud1448]",e);return null;}
+}
 function cloudGlMake1441(){
   if(cloudGl1441&&!cloudGl1441.gl.isContextLost())return cloudGl1441;
   const canvas=document.createElement("canvas");canvas.width=canvas.height=4;
@@ -70295,9 +70392,9 @@ void main(){vec3 p=vec3(gl_FragCoord.xy/uN,uZ);
   float w1=worley(p,5,3u),w2=worley(p,10,5u),w3=worley(p,20,7u),w4=worley(p,40,9u);
   float wf=w1*0.625+w2*0.25+w3*0.125;
   o=vec4(clamp(wf+pn*(1.0-wf)*1.0-0.12,0.0,1.0),w2*0.625+w3*0.25+w4*0.125,w3*0.65+w4*0.35,pn);}`);
-  const main=mk(`#version 300 es
+  const src1448=`#version 300 es
 precision highp float;precision highp sampler3D;
-uniform sampler3D uN;uniform vec2 uSize;uniform float uS,uFish,uMir,uPx,uCov,uStep,uExp,uSmp,uFine;
+uniform sampler3D uN;uniform vec2 uSize;uniform float uS,uFish,uMir,uPx,uCov,uStep,uExp,uSmp,uFine,uTile;
 uniform vec3 uR,uU,uF,uL,uLc,uAt,uAb,uGl;uniform vec4 uV,uW;uniform vec3 uSh;uniform float uSig;uniform vec2 uWd;uniform vec3 uSd;out vec4 o;
 const float RE=6371000.0;
 float sat(float x){return clamp(x,0.0,1.0);}
@@ -70378,6 +70475,7 @@ void main(){
   if(uMir>0.5)rd.z=-rd.z;
   if(rd.z<0.0005){o=vec4(0.0);return;}
   float cs=dot(rd,uL),j0=fract(52.9829189*fract(dot(gl_FragCoord.xy,vec2(0.06711056,0.00583715))));vec4 acc=vec4(0.0);
+  if(uTile>0.5){int a=int(gl_FragCoord.x)%3,b=int(gl_FragCoord.y)%3;j0=(float(((a+b)%3)*3+(a+2*b)%3)+0.5)/9.0;}
   if(uV.y>0.0){
     float t0=shell(rd.z,uV.x),t1=shell(rd.z,uV.x+uV.y);
     if(t0<90000.0){
@@ -70419,10 +70517,12 @@ void main(){
   acc*=smoothstep(0.0005,0.02,rd.z);
   float g=fract(52.9829189*fract(dot(gl_FragCoord.yx,vec2(0.06711056,0.00583715))))-0.5;
   o=vec4(clamp(acc.rgb+g/255.0*step(0.004,acc.a),0.0,acc.a),acc.a);
-}`);
+}`,main=mk(src1448);
   const soft=mk(`#version 300 es
-precision highp float;uniform sampler2D uT;out vec4 o;
+precision highp float;uniform sampler2D uT;uniform float uKeep;out vec4 o;
 void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;vec4 a=vec4(0.0);
+  if(uKeep>0.0){vec4 c=texelFetch(uT,p,0);float w=0.0;
+    for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++){vec4 v=texelFetch(uT,clamp(p+ivec2(x,y),ivec2(0),m),0);vec4 d=abs(v-c);float k=max(max(d.r,d.g),max(d.b,d.a))/uKeep,g=1.0/(1.0+k*k*k*k);a+=v*g;w+=g;}o=a/w;return;}
   for(int y=-1;y<=1;y++)for(int x=-1;x<=1;x++)a+=texelFetch(uT,clamp(p+ivec2(x,y),ivec2(0),m),0);o=a/9.0;}`);
   const vao=gl.createVertexArray(),b=gl.createBuffer();gl.bindVertexArray(vao);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
   const N=128,tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_3D,tex);gl.texStorage3D(gl.TEXTURE_3D,8,gl.RGBA8,N,N,N);
@@ -70431,7 +70531,7 @@ void main(){ivec2 p=ivec2(gl_FragCoord.xy),m=textureSize(uT,0)-1;vec4 a=vec4(0.0
   const f=gl.createFramebuffer();gl.bindFramebuffer(gl.FRAMEBUFFER,f);gl.viewport(0,0,N,N);gl.useProgram(noise.p);gl.uniform1f(noise.L.uN,N);
   for(let z=0;z<N;z++){gl.framebufferTextureLayer(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,tex,0,z);gl.uniform1f(noise.L.uZ,(z+.5)/N);gl.drawArrays(gl.TRIANGLES,0,3);}
   gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.deleteFramebuffer(f);gl.deleteProgram(noise.p);gl.generateMipmap(gl.TEXTURE_3D);
-  return cloudGl1441={gl,canvas,main,soft,tex,keep:[],st:null,sf:null,sw:0,sh:0};
+  return cloudGl1441={gl,canvas,src1448,mk1448:mk,main,soft,tex,keep:[],st:null,sf:null,sw:0,sh:0};
 }
 /* 雲に当たる光。太陽は雲の高さから見える分だけ遅く沈む（日没後もしばらく下から赤く染まる） */
 function cloudLight1441(s,height){
@@ -70462,13 +70562,25 @@ function cloudSkyImage1441(s,W,H,scale,fish,mirror,low){
   const key=[W,H,w,h,scale.toFixed(4),fish,s.jd.toFixed(7),s.facingAz,s.facingAlt,JSON.stringify(c),s.sunAltAz.alt.toFixed(4),s.lp?.base].join("|");
   const keep=G.keep[mirror?1:0]||(G.keep[mirror?1:0]={canvas:document.createElement("canvas"),key:""});
   if(keep.key===key)return keep.canvas;
-  /* 【v1447】板は大きい方に合わせたまま使い回す（空用と映り込み用で大きさが違い、毎コマ2回作り直していた） */
-  const need=[w,h].map((v,i)=>Math.max(v,...(G.last1447||[]).filter(q=>q).map(q=>q[i])));(G.last1447||(G.last1447=[]))[mirror?1:0]=[w,h];
-  if(canvas.width<w||canvas.height<h||canvas.width*canvas.height>need[0]*need[1]*2.5){canvas.width=need[0];canvas.height=need[1];}
+  const setU=(L,s,w,h,px,smp,tile)=>{   /* 【v1448】 */
   const F=toVec(s.facingAz,s.facingAlt),R=[cos(s.facingAz),-sin(s.facingAz),0],U=cross(R,F),V=K.vol,S=K.sheet,lit=cloudLight1441(s,V?V[0]:S[1]);
   const size=V?V[2]:6400,sec=((s.jd-2460000.5)*86400),wd=[-sin(c.wind),-cos(c.wind)],per=v=>((v%100)+100)%100;   /* 風向は「吹いてくる向き」 */
   const r=k=>{const x=Math.sin((c.seed*12.9898+k*78.233))*43758.5453;return x-Math.floor(x);},m=c.speed*sec/size;
-  const soft=low||fit<.9;
+  const u1=(n,v)=>gl.uniform1f(L[n],v),u3=(n,v)=>gl.uniform3f(L[n],v[0],v[1],v[2]);
+  gl.uniform1i(L.uN,0);gl.uniform2f(L.uSize,w,h);u1("uS",px);u1("uFish",fish?1:0);u1("uMir",mirror?1:0);u1("uPx",(fish?2:1)/px);u1("uCov",c.amount/100);u1("uStep",phone1409?(low?30:56):(low?48:96));
+  u1("uExp",6.4);u1("uSmp",smp);u1("uTile",tile?1:0);u1("uFine",low?.5:.4);u3("uR",R);u3("uU",U);u3("uF",F);u3("uL",lit.dir);u3("uLc",lit.L);u3("uAt",lit.at);u3("uAb",lit.ab);u3("uGl",lit.glow);
+  gl.uniform4f(L.uV,V?V[0]:1e6,V?V[1]:0,size,V?V[3]:0);u1("uSig",V?V[4]:0);
+  gl.uniform4f(L.uW,per(r(1)*37-wd[0]*m),per(r(2)*37-wd[1]*m),per(r(3)+sec/30000),per(-sec/9000));
+  gl.uniform3f(L.uSh,...(S||[0,1,0]));gl.uniform2f(L.uWd,wd[0],wd[1]);u3("uSd",[r(4),r(5),r(6)]);
+  };
+  if(low&&K.vol){const v=cloudFlow1448(G,s,[W,H,scale.toFixed(4),fish,s.facingAz,s.facingAlt,JSON.stringify(c),s.lp?.base].join("|"),W,H,w,h,scale,fish,mirror,smp,setU);if(v)return cloudOut1448(G,keep,key,v.w,v.h,low,t0);}
+  else if(!low&&!mirror){cloudFlowDrop1448();
+    /* 再生を押した瞬間に引っかからないよう、止まっているうちに準備しておく */
+    if(K.vol&&!G.flow&&!G.soon1448&&cloudFlowOn1448&&!cloudFlowErr1448){G.soon1448=true;setTimeout(()=>{try{if(cloudGl1441===G&&!gl.isContextLost())cloudFlowProgs1448(G);}catch(e){cloudFlowErr1448=String(e&&e.message||e);}},500);}}
+  /* 【v1447】板は大きい方に合わせたまま使い回す（空用と映り込み用で大きさが違い、毎コマ2回作り直していた） */
+  const need=[w,h].map((v,i)=>Math.max(v,...(G.last1447||[]).filter(q=>q).map(q=>q[i])));(G.last1447||(G.last1447=[]))[mirror?1:0]=[w,h];
+  if(canvas.width<w||canvas.height<h||canvas.width*canvas.height>need[0]*need[1]*2.5){canvas.width=need[0];canvas.height=need[1];}
+  const blur=low||fit<.9,soft=blur||!!K.vol;   /* 【v1448】 */
   if(soft){const S1447=G.soft1447||(G.soft1447=[{},{}]),t=S1447[mirror?1:0];G.st=t.st;G.sf=t.sf;G.sw=t.sw;G.sh=t.sh;}
   if(soft&&(!G.st||G.sw!==w||G.sh!==h)){
     if(G.st)gl.deleteTexture(G.st);if(!G.sf)G.sf=gl.createFramebuffer();G.st=gl.createTexture();G.sw=w;G.sh=h;Object.assign(G.soft1447[mirror?1:0],{st:G.st,sf:G.sf,sw:w,sh:h});gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.st);gl.texStorage2D(gl.TEXTURE_2D,1,gl.RGBA8,w,h);
@@ -70476,15 +70588,14 @@ function cloudSkyImage1441(s,W,H,scale,fish,mirror,low){
     gl.bindFramebuffer(gl.FRAMEBUFFER,G.sf);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,G.st,0);}
   gl.bindFramebuffer(gl.FRAMEBUFFER,soft?G.sf:null);gl.viewport(0,0,w,h);gl.disable(gl.BLEND);gl.useProgram(main.p);gl.bindVertexArray(gl.getParameter(gl.VERTEX_ARRAY_BINDING));
   gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_3D,G.tex);gl.uniform1i(L.uN,0);
-  const u1=(n,v)=>gl.uniform1f(L[n],v),u3=(n,v)=>gl.uniform3f(L[n],v[0],v[1],v[2]);
-  gl.uniform2f(L.uSize,w,h);u1("uS",scale*w/W);u1("uFish",fish?1:0);u1("uMir",mirror?1:0);u1("uPx",(fish?2:1)/(scale*w/W));u1("uCov",c.amount/100);u1("uStep",phone1409?(low?30:56):(low?48:96));
-  u1("uExp",6.4);u1("uSmp",smp);u1("uFine",low?.5:.4);u3("uR",R);u3("uU",U);u3("uF",F);u3("uL",lit.dir);u3("uLc",lit.L);u3("uAt",lit.at);u3("uAb",lit.ab);u3("uGl",lit.glow);
-  gl.uniform4f(L.uV,V?V[0]:1e6,V?V[1]:0,size,V?V[3]:0);u1("uSig",V?V[4]:0);
-  gl.uniform4f(L.uW,per(r(1)*37-wd[0]*m),per(r(2)*37-wd[1]*m),per(r(3)+sec/30000),per(-sec/9000));
-  gl.uniform3f(L.uSh,...(S||[0,1,0]));gl.uniform2f(L.uWd,wd[0],wd[1]);u3("uSd",[r(4),r(5),r(6)]);
+  setU(L,s,w,h,scale*w/W,smp,soft);
   /* 遅い端末で1回の描画が長くなり過ぎないよう、帯に分けて描く */
   const bands=low?1:8;gl.enable(gl.SCISSOR_TEST);for(let i=0;i<bands;i++){const y=Math.floor(h*i/bands);gl.scissor(0,y,w,Math.floor(h*(i+1)/bands)-y);gl.drawArrays(gl.TRIANGLES,0,3);if(bands>1)gl.flush();}gl.disable(gl.SCISSOR_TEST);
-  if(soft){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(G.soft.p);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.st);gl.uniform1i(G.soft.L.uT,1);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0);}
+  if(soft){gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(G.soft.p);gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,G.st);gl.uniform1i(G.soft.L.uT,1);gl.uniform1f(G.soft.L.uKeep,blur?0:.018);gl.drawArrays(gl.TRIANGLES,0,3);gl.activeTexture(gl.TEXTURE0);}
+  return cloudOut1448(G,keep,key,w,h,low,t0);
+}
+function cloudOut1448(G,keep,key,w,h,low,t0){
+  const canvas=G.canvas;
   const k=keep.canvas;if(k.width!==w||k.height!==h){k.width=w;k.height=h;}
   const x=k.getContext("2d");x.globalCompositeOperation="copy";x.drawImage(canvas,0,canvas.height-h,w,h,0,0,w,h);keep.key=key;
   Object.assign(cloudInfo1441,{n:cloudInfo1441.n+1,ms:performance.now()-t0,w,h,low,err:""});
@@ -70504,6 +70615,7 @@ function cloudSkyPaint1441(ctx,s,W,H,scale,fish,mirror){
   }catch(e){cloudInfo1441.err=String(e&&e.message||e);if(!cloudInfo1441.warned){cloudInfo1441.warned=true;console.warn("[cloud1441]",e);}}
 }
 function cloudSkySync1441(){
+  if(!cloudSkyOn1441())cloudFlowDrop1448();
   const $i=i=>document.getElementById(i),c=cloudSky1441,b=$i("popupCloudSkyBtn1441");if(!b)return;
   b.classList.toggle("active",c.on);b.setAttribute("aria-pressed",String(c.on));$i("cloudSkyRow1441").style.display=c.on?"":"none";
   $i("cloudSkyKind1441").value=c.kind;$i("cloudSkyAmount1441").value=c.amount;$i("cloudSkySpeed1441").value=c.speed;$i("cloudSkyWind1441").value=c.wind;
