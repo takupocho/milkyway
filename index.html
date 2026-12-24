@@ -11074,7 +11074,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1455-light";
+const APP_VERSION="1456-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",otokoyamaClean:"男山",umedaskyClean:"梅田スカイビル",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama"],order:null,crash:null};
@@ -11163,6 +11163,112 @@ if(phone1409){
   setTimeout(()=>{PHOTO_LIMIT1412.crash=null;},15000);
   window.addEventListener("pagehide",()=>{try{localStorage.removeItem("starchasePhotoLive1412");}catch(e){}});
   document.addEventListener("visibilitychange",photoLive1412);
+}
+/* ═════ 【v1456】スマホ：一度見た場所は圏外でも出す・メモリーをためない ═════
+   ・標高・水域・道路のタイルを端末（Cache Storage）に残し、次からはそれを先に使う。古くなったら通信できるときに取り直す。
+   ・足元の標高が届かなくても待ち続けず、保存済みの遠景の地形で補ってお城などを出す。届いたら作り直す。
+   ・アプリ本体は、同じ場所に置いた sw.js が端末に残す（https のときだけ。無ければ今までどおり）。
+   ・使い終わった地図データと写真タイルは捨てる。PCは今までどおり。 */
+const KEEP1456={name:"starchase-map-1",re:/^https:\/\/(?:cyberjapandata\.gsi\.go\.jp\/xyz\/(?:dem[^/]*|experimental_bvmap)|vector\.openstreetmap\.org\/[^/]+)\/(\d+)\/(\d+)\/(\d+)\./,on:false,db:null,hit:0,miss:0,late:0,put:0,fresh:0,app:"",trims:0};
+var tight1456=0;
+function keepOpen1456(){return KEEP1456.db||(KEEP1456.db=caches.open(KEEP1456.name).catch(e=>{KEEP1456.db=null;throw e;}));}
+async function keepFetch1456(url,opt,raw){
+  const K=KEEP1456;let c=null,hit=null,old=false;
+  try{c=await keepOpen1456();hit=await c.match(url);}catch(e){c=null;}
+  if(hit){const age=(Date.now()-(+hit.headers.get("x-kept")||0))/864e5;old=age>(hit.status===404?30:120);if(!old&&Date.now()>K.fresh){K.hit++;return hit;}}
+  K.miss++;
+  let o=opt,timer=0;
+  if(!opt||!opt.signal){const a=new AbortController();o={...(opt||{}),signal:a.signal};timer=setTimeout(()=>a.abort(),hit?6000:25000);}   /* 返事の無い通信を待ち続けない */
+  if(Date.now()<K.fresh)o={...o,cache:"no-cache"};
+  let r;try{
+    r=await raw(url,o);
+    if(!(r.ok&&r.status===200||r.status===404)){if(hit&&hit.ok)return hit;return r;}
+    const body=await r.arrayBuffer(),head={"content-type":r.headers.get("content-type")||"application/octet-stream","x-kept":String(Date.now())};
+    if(c){K.put++;c.put(url,new Response(body.slice(0),{status:r.status,headers:head})).catch(()=>{});if(K.put%200===0)setTimeout(keepPrune1456,15000);}
+    return new Response(body,{status:r.status,headers:head});
+  }catch(e){if(hit)return hit;throw e;}
+  finally{if(timer)clearTimeout(timer);}
+}
+/* 多くなりすぎたら古い順に消す。端末に入れた3Dの場所のまわりは残す */
+async function keepPrune1456(){
+  try{
+    const c=await keepOpen1456(),list=await c.keys();if(list.length<=3500)return;
+    const home=WALK3D_PHOTO_MODELS1358.filter(m=>m.store&&photoStore1411.have.has(m.key)),near=u=>{
+      const q=KEEP1456.re.exec(u);if(!q)return false;const z=+q[1],n=2**z;
+      return home.some(m=>{const r=m.lat*D2R,x=(m.lon+180)/360*n,y=(1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*n,d=Math.max(1.5,2.5*2**(z-14));return Math.abs(x-q[2]-.5)<=d&&Math.abs(y-q[3]-.5)<=d;});};
+    let n=list.length-3000;for(const r of list){if(n<=0)break;if(near(r.url))continue;await c.delete(r);n--;}
+  }catch(e){}
+}
+function keepClear1456(){if(!KEEP1456.on)return;KEEP1456.db=null;try{caches.delete(KEEP1456.name);}catch(e){}}
+async function keepInfo1456(){
+  if(!KEEP1456.on)return "";
+  let n=0;try{n=(await(await keepOpen1456()).keys()).length;}catch(e){}
+  return ` ／ 圏外用に保存：地図 ${n}枚・アプリ本体 ${KEEP1456.app||"なし"}`;
+}
+/* 足元の標高1枚：5秒で届かなければ、いったん無いものとして進む（undefined） */
+function keepTile1456(p){return Promise.race([p.catch(()=>undefined),new Promise(r=>setTimeout(()=>r(undefined),5000))]);}
+/* 届かなかったタイルの所は、遠景の地形（観測地点から放射状の点）で補う */
+function keepGround1456(grid,lat0,lon0,mLat,mLon){
+  const n=grid.length,rows=new Array(n);
+  const row=i=>rows[i]||(rows[i]=(grid[i]||[]).filter(p=>p&&Number.isFinite(p.baseElevation)&&Number.isFinite(p.lat)).map(p=>[Math.hypot((p.lon-lon0)*mLon,(p.lat-lat0)*mLat),p.baseElevation,p.water?1:0]));
+  const on=(i,d)=>{const r=row((i%n+n)%n);if(!r.length)return null;let a=0,b=r.length-1;if(d<=r[0][0])return [r[0][1],r[0][2]];if(d>=r[b][0])return [r[b][1],r[b][2]];
+    while(b-a>1){const m=a+b>>1;if(r[m][0]<=d)a=m;else b=m;}const t=(d-r[a][0])/Math.max(1e-6,r[b][0]-r[a][0]);return [r[a][1]*(1-t)+r[b][1]*t,t<.5?r[a][2]:r[b][2]];};
+  return (x,y)=>{const q=((Math.atan2(x,y)/(2*Math.PI))%1+1)%1*n,i=Math.floor(q),t=q-i,d=Math.hypot(x,y),A=on(i,d),B=on(i+1,d);
+    if(!A||!B)return A||B;return [A[0]*(1-t)+B[0]*t,t<.5?A[1]:B[1]];};
+}
+/* 補った網は、足りないタイルが届いたら作り直す */
+function keepLater1456(mesh,miss,wait=4000){
+  setTimeout(()=>{
+    const st=walk3dState1334();if(st.mesh!==mesh)return;
+    if(document.hidden||walkGo1455()||st.building){keepLater1456(mesh,miss,4000);return;}
+    Promise.all([...miss].map(k=>{const q=k.split(",");return aheadDem1455(+q[0],+q[1]).then(()=>miss.delete(k),()=>{});})).then(()=>{
+      if(st.mesh!==mesh)return;
+      if(miss.size){keepLater1456(mesh,miss,Math.min(60000,wait*2));return;}
+      mesh.part1456=2;st.lastError="";drawPhoto._terrainRenderKey=null;update();walk3dSchedule1334();
+    });
+  },wait);
+}
+/* 使い終わった地図データを捨てる（スマホだけ。5秒ごと・読み込みの合間に） */
+function trim1456(){
+  try{
+    if(document.hidden||realTerrainState.loadingKey||staticVectorFetchActive||staticVectorFetchQueue.length||worldMapPending>0)return;
+    const k=tight1456?.6:1,newest=(m,n)=>{while(m.size>n){m.delete(m.keys().next().value);KEEP1456.trims++;}};
+    const lat=+el.lat.value,lon=+el.lon.value,mL=111320*Math.cos(lat*D2R);if(!Number.isFinite(lat+lon))return;
+    const far=key=>{const q=/(\d+)[/,](\d+)[/,](\d+)$/.exec(key);if(!q)return false;const z=+q[1],n=2**z,lim=z>=14?7000:z>=12?30000:Infinity;if(lim===Infinity)return false;
+      const lo=(+q[2]+.5)/n*360-180,la=Math.atan(Math.sinh(Math.PI*(1-2*(+q[3]+.5)/n)))/D2R;return Math.hypot((la-lat)*111320,(lo-lon)*mL)>lim;};
+    for(const m of [gsiDemTileCache,terrainMotionPixels1224])for(const key of [...m.keys()])if(far(key)){m.delete(key);KEEP1456.trims++;}
+    newest(dem5Merged1360,Math.round(12*k));
+    newest(walk3dState1334().demTiles,Math.round(40*k)+10);
+    newest(staticVectorTileCache,Math.round(48*k));newest(worldMapVectorTileCache,Math.round(48*k));
+    for(const m of [osmWaterCache,osmCoastlineCache,osmRoadCache,osmRailCache,osmTrailCache,osmBridgeCache])newest(m,3);
+  }catch(e){}
+}
+/* 写真タイル：台紙に貼り終えたら要らない。追い出したものはすぐ手放す（貼るのは届いた瞬間なので、閉じても絵は変わらない） */
+function photoTileCap1456(){return phone1409?tight1456?85:110:600;}
+function photoTileFree1456(p){if(phone1409&&p)p.then(b=>{if(b&&b.close)setTimeout(()=>{try{b.close();}catch(e){}},1500);},()=>{});}
+/* 前回落ちたとき：地形が落ち着いてからお城などの3Dを読む（起動の山を重ねない） */
+function tightWait1456(){
+  if(!tight1456||performance.now()>15000)return false;
+  if(performance.now()<4000||realTerrainState.loadingKey||walk3dState1334().building){if(!tightWait1456.t)tightWait1456.t=setTimeout(()=>{tightWait1456.t=0;walk3dPhotoRedraw1359();},1500);return true;}
+  return false;
+}
+function swStart1456(){   /* アプリ本体を端末に残す */
+  if(!/-light$/.test(APP_VERSION)||!("serviceWorker" in navigator)||!isSecureContext||!/^https?:$/.test(location.protocol))return;
+  navigator.serviceWorker.addEventListener("message",e=>{const d=e.data||{};
+    if(d.type==="kept"){KEEP1456.app="✓";if(d.fresh&&d.version!==APP_VERSION)try{showSkySearchPopup("新しい版を端末に保存しました。<br>開き直すと切り替わります");}catch(x){}}});
+  navigator.serviceWorker.register("sw.js").then(()=>navigator.serviceWorker.ready).then(r=>{if(r.active)r.active.postMessage({type:"keep",parts:performance.getEntriesByType("resource").map(x=>x.name).filter(x=>/^https:\/\/(fonts\.|unpkg|cdn\.eso)/.test(x))});}).catch(()=>{});
+  try{if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});}catch(e){}
+}
+if(phone1409){
+  try{KEEP1456.on=typeof caches!=="undefined"&&isSecureContext&&localStorage.getItem("starchaseKeep1456")!=="0";}catch(e){}
+  if(KEEP1456.on){const raw=window.fetch.bind(window);window.fetch=function(u,o){
+    if(typeof u==="string"&&KEEP1456.re.test(u)&&(!o||!o.method||o.method==="GET"))return keepFetch1456(u,o,raw);return raw(u,o);};}
+  /* 見えている間だけ残る印。残っていたら、前回は途中で落ちている */
+  const mark=()=>{try{if(document.visibilityState==="visible")localStorage.setItem("starchaseAlive1456",String(Date.now()));else localStorage.removeItem("starchaseAlive1456");}catch(e){}};
+  try{if(localStorage.getItem("starchaseAlive1456"))tight1456=lite1447=1;}catch(e){}
+  mark();document.addEventListener("visibilitychange",mark);window.addEventListener("pageshow",mark);window.addEventListener("pagehide",()=>{try{localStorage.removeItem("starchaseAlive1456");}catch(e){}});
+  setTimeout(()=>setInterval(trim1456,5000),12000);
+  setTimeout(swStart1456,6000);
 }
 var glLost1409=0;
 var pcFs1406={on:false,fill:true,before:null,idle:0,busy:false},CAM_SEC_MAX1406=180,pilot1424={db:null,map:new Map(),list:[],busy:new Set(),rec:null};   /* 【v1406】起動の途中から読まれるので、ここで用意する */
@@ -46570,6 +46676,7 @@ async function renderCacheManager(){
         const all=await readExternalGeoCacheKeys();
         const doomed=all.filter(key=>cacheCategoryIdOf(key)===row.id);
         const removed=await deleteExternalGeoCacheKeys(doomed);
+        if(!["photo","comet","mountain",CACHE_LEGACY_ID].includes(row.id))keepClear1456();   /* 【v1456】 */
         clearInMemoryGeoCaches();
         setCacheManagerStatus(`${row.label} を ${removed}件 削除しました。画面を開き直すと確実です。`);
         renderCacheManager();
@@ -46586,6 +46693,7 @@ async function renderCacheManager(){
         if(estimate&&Number.isFinite(estimate.usage)) text+=` ／ この端末での使用量 約${(estimate.usage/1048576).toFixed(1)}MB`;
       }
     }catch(error){}
+    try{text+=await keepInfo1456();}catch(error){}   /* 【v1456】 */
     el.cacheManagerTotal.textContent=text;
   }
 }
@@ -46601,6 +46709,7 @@ armCacheManagerButton(el.cacheManagerLegacyBtn,"旧形式の残骸を掃除（�
   renderCacheManager();
 });
 armCacheManagerButton(el.cacheManagerAllBtn,"地図データをすべて削除",async()=>{
+  keepClear1456();   /* 【v1456】 */
   const keys=await readExternalGeoCacheKeys();
   const doomed=keys.filter(key=>cacheCategoryIdOf(key)!=="mountain");
   const removed=await deleteExternalGeoCacheKeys(doomed);
@@ -50448,6 +50557,7 @@ function reloadCurrentExternalSimulationData(){
   const waterCacheKey=Number.isFinite(lat)&&Number.isFinite(lon)?`${lat.toFixed(2)},${lon.toFixed(2)},${waterDrawRadiusKm()}`:"";
   const coastlineCacheKey=Number.isFinite(lat)&&Number.isFinite(lon)?`${lat.toFixed(2)},${lon.toFixed(2)},${OSM_COASTLINE_RADIUS_KM}`:"";
 
+  if(targets.has("elevation")||targets.has("water"))KEEP1456.fresh=Date.now()+90000;   /* 【v1456】取り直すときは端末の保存を使わない */
   if(targets.has("elevation")){
     if(terrainKey) forcedTerrainRefreshKeys.add(terrainKey);
     if(waterCacheKey) forcedWaterRefreshKeys.add(waterCacheKey);
@@ -51212,7 +51322,7 @@ function photoTileFetch(z,x,y){
   const src=photoTexSource,def=photoTexSourceDef();
   const promise=new Promise(resolve=>{photoTileQueue.push({z,x,y,resolve,src,url:def.url,fallback:PHOTO_TILE_SRC_FALLBACK_FOR(src)});photoTilePump();});
   photoTileMemo.set(key,promise);
-  if(photoTileMemo.size>600){const first=photoTileMemo.keys().next().value;photoTileMemo.delete(first);}
+  while(photoTileMemo.size>photoTileCap1456()){const first=photoTileMemo.keys().next().value;photoTileFree1456(photoTileMemo.get(first));photoTileMemo.delete(first);}   /* 【v1456】 */
   return promise;
 }
 function photoTilePump(){
@@ -66899,6 +67009,7 @@ function pm3dFailed1408(m){
 }
 function walk3dPhotoLoad1359(m){
   if(m.dec||m.loading)return m.dec||null;
+  if(tightWait1456())return null;   /* 【v1456】 */
   if(m.failAt1408&&performance.now()-m.failAt1408<30000)return null;
   m.loading=true;
   (async()=>{
@@ -68023,7 +68134,7 @@ async function walk3dPrepare1334(){
   if(!Array.isArray(grid)||grid.length<360)return;
   const key=walk3dKey1334();
   /* 【v1335】地形が同じなら、模型と鏡の面だけ確かめる（作り直しは模型だけ） */
-  if(st.mesh&&st.mesh.key===key){
+  if(st.mesh&&st.mesh.key===key&&st.mesh.part1456!==2){
     const kk=walk3dKmzKey1335();
     if(st.mesh.kmzKey!==kk){
       const t0=performance.now();
@@ -68041,12 +68152,14 @@ async function walk3dPrepare1334(){
   /* 足元の10m格子（地理院 dem_png z14。404＝海。【v1360】5mメッシュがあるところはその値） */
   const S=10,N=300,G=2*N+1,Z=14,nT=2**Z;
   const tx=lo=>(lo+180)/360*nT,ty=la=>{const r=la*D2R;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*nT;};
-  let near=null;
+  let near=null;const miss1456=new Set();
   try{
     const x0=Math.floor(tx(lon0-3200/mLon)),x1=Math.floor(tx(lon0+3200/mLon)),y0=Math.floor(ty(lat0+3200/mLat)),y1=Math.floor(ty(lat0-3200/mLat));
     const tiles=new Map();
     for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)tiles.set(x+","+y,aheadDem1455(x,y));
-    await Promise.all([...tiles].map(async([k,p])=>tiles.set(k,await p)));   /* 【v1455】まとめて取る */
+    if(!phone1409||walkGo1455()&&st.mesh&&st.mesh.near)await Promise.all([...tiles].map(async([k,p])=>tiles.set(k,await p)));   /* 【v1455】まとめて取る */
+    else await Promise.all([...tiles].map(async([k,p])=>{const v=await keepTile1456(p);if(v===undefined)miss1456.add(k);tiles.set(k,v||null);}));   /* 【v1456】届かない分は遠景の地形で補う */
+    const fill1456=miss1456.size?keepGround1456(grid,lat0,lon0,mLat,mLon):null;
     if(st.building!==key)return;
     const at=(gx,gy)=>{const X=Math.floor(gx/256),Y=Math.floor(gy/256);const t=tiles.get(X+","+Y);return t?t[(gy-Y*256)*256+(gx-X*256)]:NaN;};
     const z=new Float32Array(G*G),w=new Uint8Array(G*G);
@@ -68055,7 +68168,7 @@ async function walk3dPrepare1334(){
       const fx=FX[ix],fy=FY[iy],gx=Math.floor(fx),gy=Math.floor(fy),u=fx-gx,v=fy-gy;
       const vs=[at(gx,gy),at(gx+1,gy),at(gx,gy+1),at(gx+1,gy+1)],ws=[(1-u)*(1-v),u*(1-v),(1-u)*v,u*v];
       let sum=0,wt=0;for(let q=0;q<4;q++)if(Number.isFinite(vs[q])){sum+=vs[q]*ws[q];wt+=ws[q];}
-      const k=iy*G+ix;if(wt>.5)z[k]=sum/wt;else{z[k]=0;w[k]=1;}
+      const k=iy*G+ix;if(wt>.5)z[k]=sum/wt;else{z[k]=0;w[k]=1;if(fill1456&&miss1456.has(Math.floor((gx+.5)/256)+","+Math.floor((gy+.5)/256))){const q=fill1456((ix-N)*S,(iy-N)*S);if(q){z[k]=q[0];w[k]=q[1];}}}
     }}
     near={S,N,G,z,w};
   }catch(e){near=null;st.lastError="足元の標高: "+String(e&&e.message||e);}
@@ -68260,6 +68373,7 @@ async function walk3dPrepare1334(){
     counts:{detail:detailMesh?detailMesh.idx.length/3:0,near:nearMesh?nearMesh.idx.length/3:0,ray:rayMesh.idx.length/3,roads:roads.idx.length/3,rails:rails.idx.length/3},
     kmz:null,kmzKey:"",bridge:null,bridgeSig:"",detailKey:walk3dDetailKey1341()};
   /* 【v1335】KMZ模型 */
+  if(miss1456.size){st.mesh.part1456=1;KEEP1456.late++;keepLater1456(st.mesh,miss1456);}   /* 【v1456】 */
   try{walk3dBridgeSync1339(st.mesh);}catch(e){st.lastError="橋: "+String(e&&e.message||e);}
   try{const kk=walk3dKmzKey1335();walk3dKmzUpload1335(st.mesh,walk3dKmzBuild1335(lat0,lon0,mLat,mLon));st.mesh.kmzKey=kk;}
   catch(e){st.lastError="KMZ: "+String(e&&e.message||e);}
