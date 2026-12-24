@@ -8418,7 +8418,11 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre></deta
           <p class="map-hint" style="margin:0 0 8px;">走りながら、実際の景色とシミュレーション画面を見比べるための設定です。スマホ向けで、上の並びにある車のボタンから始めます。</p>
           <div class="field"><label class="top">目線の高さ（追加） <span class="val mono" id="driveEyeVal">1.5m</span></label><input type="range" id="driveEye" min="0" max="5" step="0.1" value="1.5"></div>
           <p class="map-hint" style="margin-top:4px;">三脚の高さに上乗せされます。車の目線に近づけたいときは1.5〜2.5mくらいが目安です。ドライブモードを終えると元の値へ戻ります。</p>
-          <div class="field" style="margin-top:10px;"><label class="top">更新する距離 <span class="val mono" id="driveStepVal">12m</span></label><input type="range" id="driveStep" min="5" max="100" step="1" value="12"></div>
+          <button id="driveSmoothBtn1455" type="button" class="toggle-btn active" aria-pressed="true" style="margin-top:12px;"><span>🚗 ナビのように滑らかに動かす</span><span class="mono" style="color:var(--dim-2);font-size:12px;">ON</span></button>
+          <p class="map-hint" style="margin-top:4px;">GPSは1秒に1回ほどしか届かないので、その間を速さと進む向きから補って動かします。停車して約3秒たつと、精密な絵に描き直します。</p>
+          <button id="driveRoadBtn1455" type="button" class="toggle-btn active" aria-pressed="true" style="margin-top:10px;"><span>🛣️ 道路に沿わせる</span><span class="mono" style="color:var(--dim-2);font-size:12px;">ON</span></button>
+          <p class="map-hint" style="margin-top:4px;">GPSの数mのずれを、近くの道路の左側に合わせます。道の無い所ではGPSの位置のままです。GPSの位置をそのまま見たいときはOFFにしてください。</p>
+          <div class="field" style="margin-top:10px;"><label class="top">更新する距離（滑らかOFFのとき） <span class="val mono" id="driveStepVal">12m</span></label><input type="range" id="driveStep" min="5" max="100" step="1" value="12"></div>
           <p class="map-hint" style="margin-top:4px;">この距離だけ動いたら景色を作り直します。速く走っているときは自動でもう少し広がります（速さ×1.2秒）。止まっているあいだは更新しません。</p>
           <p class="map-hint" style="margin-top:10px;">スマホは<b>画面を自分側</b>にして立てて固定してください。止まっているときは電子コンパス、走っているときはGPSの進行方向で向きを決めます（車内は磁気が乱れるため）。</p>
         </div>
@@ -11070,7 +11074,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1453-light";
+const APP_VERSION="1455-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",otokoyamaClean:"男山",umedaskyClean:"梅田スカイビル",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama"],order:null,crash:null};
@@ -24885,6 +24889,20 @@ function earthSky1453(v,eye){
   }
   return out;
 }
+/* 【v1454】赤枠を、画面に貼る絵ではなく、目の5m先の空間に置いた線にする。拡大率が変わっても、写る範囲とずれない。
+   （画面に貼る枠は横の画角ごとに大きさが違い、再生を閉じて拡大だけ残ると、横60°用の小さい枠が出た）
+   広い表示へは再生でしか戻せないので、「構図の視点」を「▶ 周りを広く見る」に替えた。
+   目の高さが地面からのときは、Earth の地面の高さと合わないので使わず、再生中だけ画面に貼る枠を出す。 */
+function earthFrame1454(v,eye){
+  const d=5,a=v.az*D2R,h=v.alt*D2R,tH=Math.tan(v.fh/2*D2R),tV=Math.tan(v.fv/2*D2R),c=Math.min(tH,tV)*.08;
+  const p=v.lat*D2R,e2=.00669437999014,w=1-e2*Math.sin(p)**2,N=6378137/Math.sqrt(w),M=N*(1-e2)/w;
+  const at=(x,y)=>{
+    const f=Math.cos(h)-y*Math.sin(h),e=d*(f*Math.sin(a)+x*Math.cos(a)),n=d*(f*Math.cos(a)-x*Math.sin(a)),u=d*(Math.sin(h)+y*Math.cos(h));
+    return `${(v.lon+e/((N+eye)*Math.cos(p))/D2R).toFixed(10)},${(v.lat+n/(M+eye)/D2R).toFixed(10)},${(eye+u).toFixed(5)}`;
+  };
+  const l=q=>`<LineString><altitudeMode>absolute</altitudeMode><coordinates>${q.map(k=>at(k[0],k[1])).join(" ")}</coordinates></LineString>`;
+  return l([[-tH,-tV],[tH,-tV],[tH,tV],[-tH,tV],[-tH,-tV]])+l([[-c,0],[c,0]])+l([[0,-c],[0,c]]);
+}
 function earthCompositionKml1370(v,fr){
   const tilt=Math.max(0,Math.min(180,90+v.alt)),adj=+earthOpt1453.adj||0;
   const fixed=v.eyeAgl>2.3||adj!==0,eye=v.eye+adj,eyeH=fixed?eye:Math.max(0.3,v.eyeAgl);
@@ -24896,16 +24914,18 @@ function earthCompositionKml1370(v,fr){
   const desc=`撮影地点 ${v.lat.toFixed(6)}, ${v.lon.toFixed(6)}（${fixed?`目の高さ 海抜${eyeH.toFixed(1)}m・地面から${(v.eyeAgl+adj).toFixed(1)}m`:`地面から${eyeH.toFixed(1)}m`}）
 写る範囲 横${v.fh.toFixed(2)}°×縦${v.fv.toFixed(2)}°
 「▶」の項目をダブルクリックすると、拡大した構図になります（Google Earth はツアーの再生中だけ拡大できます）。`+(tele?`Google Earth は横${EARTH_MIN_HFOV1370}°（35mm判の横でおよそ200mm）より狭くできないので、それより望遠は横${EARTH_MIN_HFOV1370}°で見せます。`:``)+`
-画面に重ねた赤枠の内側が、実際に写る範囲です。ふだんの表示（横60°）でも赤枠は写る範囲を示します。`+(sky.length?`
+赤枠の内側が、実際に写る範囲です。${fixed?"拡大や縮小をしても、枠は写る範囲に合ったままです。":"枠は「▶」の再生中だけ出ます。"}`+(sky.length?`
 ${sky.map(s=>s.name).join("・")}は、見かけの位置と大きさに合わせた円です（光や色は再現していません）。`:``);
   const ov=(id,name,frac,vis)=>`<ScreenOverlay id="${id}"><name>${x(name)}</name><visibility>${vis}</visibility><Icon><href>@@FRAME_PNG@@</href></Icon><overlayXY x="0.5" y="0.5" xunits="fraction" yunits="fraction"/><screenXY x="0.5" y="0.5" xunits="fraction" yunits="fraction"/><size x="${frac.toFixed(5)}" y="0" xunits="fraction" yunits="fraction"/></ScreenOverlay>`;
   const chg=a=>a.length?`<gx:AnimatedUpdate><gx:duration>0</gx:duration><Update><targetHref/><Change>${a.map(([tag,id,on])=>`<${tag} targetId="${id}"><visibility>${on?1:0}</visibility></${tag}>`).join("")}</Change></Update></gx:AnimatedUpdate>`:"";
-  const wait=t=>`<gx:Wait><gx:duration>${t}</gx:duration></gx:Wait>`,frame=[["ScreenOverlay","scFrame60",0],["ScreenOverlay","scFrameTour",1]];
+  const wait=t=>`<gx:Wait><gx:duration>${t}</gx:duration></gx:Wait>`,ups=[0,1,3];
+  const frame=up=>fixed?ups.map(u=>["Placemark","scFrame"+u,u===up?1:0]):[["ScreenOverlay","scFrameTour",up===null?0:1]];
+  const frameKml=fixed?`<Folder><name>赤枠（${x(v.focalTxt)}・${x(v.orientTxt)}で写る範囲）</name><Style><ListStyle><listItemType>checkHideChildren</listItemType></ListStyle></Style><Placemark><name>部品</name><visibility>1</visibility></Placemark>${ups.map(u=>`<Placemark id="scFrame${u}"><name>赤枠</name><visibility>${u?0:1}</visibility><Style><LineStyle><color>ff2a2aff</color><width>3</width></LineStyle></Style><MultiGeometry>${earthFrame1454(v,+eyeH.toFixed(2)+u)}</MultiGeometry></Placemark>`).join("")}</Folder>`:ov("scFrameTour","赤枠（▶ の再生中）",fr.frac,0);
   /* 再生で変えた表示は次の再生にも残るので、どの再生も最初に全部の表示をそろえる（円はいまの時刻だけ、見通し線は消す）。 */
   const mov=sky.map(s=>({s,m:s.steps.filter(p=>p.near)})).filter(q=>q.m.length>1);
   const guide=["scPos","scMid","scLeft","scRight"];
   const base=(at,g)=>chg([...mov.flatMap(q=>{const t=q===at?q.m[0]:q.m.find(p=>p.now);return q.m.map(p=>["Placemark",p.id+"m",p===t?1:0]);}),...guide.map(i=>["Placemark",i,g?1:0])]);
-  const tour=(name,up,mid,at)=>`<gx:Tour><name>${x(name)}</name><gx:Playlist><gx:FlyTo><gx:duration>0</gx:duration>${cam(fr.hfE,up)}</gx:FlyTo>${chg(frame)}${base(at)}${mid||wait(3600)}</gx:Playlist></gx:Tour>`;
+  const tour=(name,up,mid,at)=>`<gx:Tour><name>${x(name)}</name><gx:Playlist><gx:FlyTo><gx:duration>0</gx:duration>${cam(fr.hfE,up)}</gx:FlyTo>${chg(frame(up))}${base(at)}${mid||wait(3600)}</gx:Playlist></gx:Tour>`;
   /* 月が動く：画面の近くを通る天体だけ、1こまずつ見せる円を入れ替える。
      「1つだけ選べる」フォルダーの中は再生中に切り替えられない（全部消える）ので、動く分は別のフォルダー（中身を隠す）に入れる。
      全部の円が消えるとフォルダーごと消えるため、形の無い目印を1つ見せたままにし、次の円を出してから前の円を消す。 */
@@ -24922,7 +24942,7 @@ ${sky.map(s=>s.name).join("・")}は、見かけの位置と大きさに合わ�
   const over=`<Camera><longitude>${back[1].toFixed(8)}</longitude><latitude>${back[0].toFixed(8)}</latitude><altitude>${(eye+70).toFixed(2)}</altitude><heading>${v.az.toFixed(3)}</heading><tilt>62</tilt><roll>0</roll><altitudeMode>absolute</altitudeMode><gx:horizFov>60</gx:horizFov></Camera>`;
   const line=(id,name,az,w)=>`<Placemark id="${id}"><name>${name}</name><visibility>0</visibility><Style><LineStyle><color>${w>1?"ff00ffff":"b000a5ff"}</color><width>${w}</width></LineStyle></Style><LineString><altitudeMode>absolute</altitudeMode><coordinates>${v.lon.toFixed(8)},${v.lat.toFixed(8)},${eye.toFixed(2)} ${earthPoint1453(v,eye,az,v.alt,10)}</coordinates></LineString></Placemark>`;
   return `<?xml version="1.0" encoding="UTF-8"?>
-<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><name>${x(title)}</name><open>1</open><description>${x(desc)}</description>${cam(0)}${tour("▶ 構図を見る（ダブルクリック）",0)}${go}${fixed?tour("▶ 1m高く構えたら",1)+tour("▶ 3m高く構えたら",3):""}<Folder><name>構図の視点（ダブルクリックで戻る・横60°）</name>${cam(0)}</Folder><gx:Tour><name>▶ 撮影場所を斜め上から見る</name><gx:Playlist><gx:FlyTo><gx:duration>0</gx:duration>${over}</gx:FlyTo>${chg([["ScreenOverlay","scFrame60",0],["ScreenOverlay","scFrameTour",0]])}${base(null,1)}${wait(3600)}</gx:Playlist></gx:Tour><Folder><name>（見通し線の部品）</name><visibility>1</visibility><Style><ListStyle><listItemType>checkHideChildren</listItemType></ListStyle></Style><Placemark><name>部品</name><visibility>1</visibility></Placemark><Placemark id="scPos"><name>撮影位置</name><visibility>0</visibility><Point><altitudeMode>absolute</altitudeMode><coordinates>${v.lon.toFixed(8)},${v.lat.toFixed(8)},${eye.toFixed(2)}</coordinates></Point></Placemark>${line("scMid","見通し線（画面の真ん中）",v.az,3)}${line("scLeft","写る範囲の左端",norm360(v.az-v.fh/2),1)}${line("scRight","写る範囲の右端",norm360(v.az+v.fh/2),1)}</Folder>${skyKml}${movKml}${ov("scFrame60",`赤枠（${v.focalTxt}・${v.orientTxt}で写る範囲）`,fr.frac60,1)}${ov("scFrameTour","赤枠（▶ の再生中）",fr.frac,0)}</Document></kml>
+<kml xmlns="http://www.opengis.net/kml/2.2" xmlns:gx="http://www.google.com/kml/ext/2.2"><Document><name>${x(title)}</name><open>1</open><description>${x(desc)}</description>${cam(0)}${tour("▶ 構図を見る（ダブルクリック）",0)}${go}${fixed?tour("▶ 1m高く構えたら",1)+tour("▶ 3m高く構えたら",3):""}<gx:Tour><name>▶ 周りを広く見る（横60°）</name><gx:Playlist><gx:FlyTo><gx:duration>0</gx:duration>${cam(60)}</gx:FlyTo>${chg(frame(fixed?0:null))}${base(null)}${wait(3600)}</gx:Playlist></gx:Tour><gx:Tour><name>▶ 撮影場所を斜め上から見る</name><gx:Playlist><gx:FlyTo><gx:duration>0</gx:duration>${over}</gx:FlyTo>${chg(frame(null))}${base(null,1)}${wait(3600)}</gx:Playlist></gx:Tour><Folder><name>（見通し線の部品）</name><visibility>1</visibility><Style><ListStyle><listItemType>checkHideChildren</listItemType></ListStyle></Style><Placemark><name>部品</name><visibility>1</visibility></Placemark><Placemark id="scPos"><name>撮影位置</name><visibility>0</visibility><Point><altitudeMode>absolute</altitudeMode><coordinates>${v.lon.toFixed(8)},${v.lat.toFixed(8)},${eye.toFixed(2)}</coordinates></Point></Placemark>${line("scMid","見通し線（画面の真ん中）",v.az,3)}${line("scLeft","写る範囲の左端",norm360(v.az-v.fh/2),1)}${line("scRight","写る範囲の右端",norm360(v.az+v.fh/2),1)}</Folder>${skyKml}${movKml}${frameKml}</Document></kml>
 `;
 }
 function earthSaveKmz1453(){
@@ -36922,6 +36942,282 @@ let drivePrevViewpointOffset=null,driveRafPending=false,driveLastFrameAt=0;
 let driveNorthOffset=null;   /* 【v1058】alpha 基準の方位を真北へ合わせるオフセット（AR の arNorthOffset と同じ役目） */
 const DRIVE_MIN_APPLY_MS=1200;      /* 反映は最短でも1.2秒に1回 */
 const DRIVE_MAX_ACCURACY_M=40;      /* これより粗い測位は使わない */
+/* ═════ 【v1455】ドライブモードをナビのように滑らかに ═════
+   GPSは1秒に1回ほどしか届かない。今までは「決めた距離だけ動いたら、景色を全部作り直す」だったので、飛び飛びに見えていた。
+   ・届いた位置・速さ・進む向きから、次の測位までの道のりを先に作り（近くに道があれば道の形に沿わせる）、毎コマその上を進む。
+   ・新しい測位とのずれは、飛ばずに約1〜2秒かけて寄せる（速さも急に変えない。後ろへは戻さない）。
+   ・絵はドローンの移動と同じ3D。止まって約3秒たったら、精密な絵に描き直す。
+   ・停車中は進んでいた向きを保つ（車内の磁気でずれない）。スマホを回したぶんだけ向きが変わる。 */
+var driveSmooth1455=(()=>{try{return localStorage.getItem("starchaseDriveSmooth1455")!=="0";}catch(e){return true;}})();
+var driveRoad1455=(()=>{try{return localStorage.getItem("starchaseDriveRoad1455")!=="0";}catch(e){return true;}})();
+var driveRun1455={on:false,raf:0};
+const DRIVE_W1455=1.7,DRIVE_WA1455=2.4,DRIVE_LOST_S1455=9;   /* 位置・向きの寄せ方（1/秒）、測位が途切れても進み続ける秒数 */
+function driveReset1455(){
+  const r=driveRun1455;if(r.raf)cancelAnimationFrame(r.raf);
+  Object.assign(r,{on:false,raf:0,last:0,busyAt:0,F:null,p:null,u:[0,0],v:0,a:0,yaw:0,h:null,tFix:0,fix:null,path:null,way:null,hold:null,far:0,az:null,azRate:0,off:null,
+    handUntil:0,setAz:null,slowAt:0,statusAt:0,frames:0,slow:0,jump:0,ground:null,noFix:false,declAt:null});
+}
+driveReset1455();
+function driveOn1455(){return !!(driveRun1455&&driveRun1455.on);}
+function walkGo1455(){return walkForward!==0||walkStrafe!==0||driveOn1455();}
+/* 絵を描いてよい場面か */
+function driveBlocked1455(){
+  try{return osmMapScreenOpen||arActive||trainChaseOn||camActive1386()||!!driveLogReplayState1223?.playing;}catch(e){return true;}
+}
+const driveXY1455=(la,lo)=>{const F=driveRun1455.F;return [(lo-F.lon)*F.mLon,(la-F.lat)*F.mLat];};
+function driveFrame1455(lat,lon){
+  const r=driveRun1455,old=r.F,F={lat,lon,mLat:111320,mLon:Math.max(1,111320*Math.cos(lat*D2R))};
+  if(old){const mv=q=>q&&[(old.lon+q[0]/old.mLon-lon)*F.mLon,(old.lat+q[1]/old.mLat-lat)*F.mLat];r.p=mv(r.p);r.hold=mv(r.hold);if(r.fix)r.fix.xy=mv(r.fix.xy);if(r.path)r.path.pts=r.path.pts.map(mv);}
+  r.F=F;r.lines=null;
+}
+/* ---- 道 ---- */
+const driveWays1455={key:"",want:"",ways:null,at:0};
+function driveWaysEnsure1455(lat,lon){
+  const key=lat.toFixed(2)+","+lon.toFixed(2),w=driveWays1455,now=performance.now();
+  if(w.key===key||w.want===key||now<w.at)return;
+  w.want=key;
+  fetchOsmRoadWays(lat,lon).then(ways=>{
+    if(w.want!==key)return;w.want="";
+    if(!Array.isArray(ways)){w.at=performance.now()+4000;return;}
+    w.key=key;w.ways=ways;driveRun1455.lines=null;
+    /* 画面の道路も、読み終えてから入れ替える（読み込み中に道が消えない） */
+    if(walkGo1455()&&roadLinesVisible&&osmRoadState.key!==key)osmRoadState={key,ways,loading:false};
+  }).catch(()=>{w.want="";w.at=performance.now()+4000;});
+  if(railLinesVisible&&osmRailState.key!==key)fetchOsmRailWays(lat,lon).then(ways=>{if(walkGo1455()&&driveWays1455.key===key&&Array.isArray(ways))osmRailState={key,ways,loading:false};}).catch(()=>{});
+  if(trailLinesVisible&&osmTrailState.key!==key)fetchOsmTrailWays(lat,lon).then(q=>{if(walkGo1455()&&driveWays1455.key===key&&q&&Array.isArray(q.ways))osmTrailState={key,ways:q.ways,labels:q.labels||[],loading:false};}).catch(()=>{});
+}
+function driveLines1455(){
+  const r=driveRun1455;if(r.lines)return r.lines;
+  const out=[];
+  for(const w of (driveWays1455.ways||[])){
+    const pts=(w.points||[]).filter(q=>Array.isArray(q)&&Number.isFinite(q[0])&&Number.isFinite(q[1])).map(q=>driveXY1455(q[0],q[1]));if(pts.length<2)continue;
+    let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9;for(const q of pts){x0=Math.min(x0,q[0]);x1=Math.max(x1,q[0]);y0=Math.min(y0,q[1]);y1=Math.max(y1,q[1]);}
+    out.push({pts,half:Math.max(.5,(+w.widthM||4)/2),box:[x0,y0,x1,y1]});
+  }
+  return r.lines=out;
+}
+/* 点 q のそばで、向き h に合う道の線分。score が小さいほど良い */
+function driveNear1455(q,h,limit,angle,skip,prev){
+  let best=null;
+  for(const L of driveLines1455()){
+    if(skip&&skip.has(L))continue;const b=L.box;if(q[0]<b[0]-limit||q[0]>b[2]+limit||q[1]<b[1]-limit||q[1]>b[3]+limit)continue;
+    for(let i=0;i+1<L.pts.length;i++){
+      const A=L.pts[i],B=L.pts[i+1],dx=B[0]-A[0],dy=B[1]-A[1],l2=dx*dx+dy*dy;if(l2<.01)continue;
+      const t=clamp(((q[0]-A[0])*dx+(q[1]-A[1])*dy)/l2,0,1),x=A[0]+dx*t,y=A[1]+dy*t,d=Math.hypot(q[0]-x,q[1]-y);if(d>limit)continue;
+      const b0=Math.atan2(dx,dy)*R2D;let dir=1,da=Math.abs(shortestAngleDelta(h,b0));if(da>90){da=180-da;dir=-1;}if(da>angle)continue;
+      const score=d+da*.25+(L.half<2?3:0)-(prev===L?5:0);if(!best||score<best.score)best={L,i,x,y,d,da,dir,score};
+    }
+  }
+  return best;
+}
+/* 見つけた線分から先へ len メートルぶんの道。端まで来たら、向きの合う次の道へつなぐ。少し左（走る車線）へ寄せる */
+function driveRoadPath1455(m,len){
+  const out=[],used=new Set();let at=m,total=0;
+  while(at&&total<len&&used.size<24){
+    used.add(at.L);const P=at.L.pts,off=at.L.half>=2.5?Math.min(at.L.half/2,1.8):0;let c=[at.x,at.y],k=at.dir>0?at.i+1:at.i,h=0;
+    const push=(q,n)=>{const l=Math.hypot(n[0]-q[0],n[1]-q[1]);if(l<.05)return;const ux=(n[0]-q[0])/l,uy=(n[1]-q[1])/l;h=Math.atan2(ux,uy)*R2D;
+      const s=Math.max(1,Math.ceil(l/3));for(let j=out.length?1:0;j<=s;j++)out.push([q[0]+(n[0]-q[0])*j/s-uy*off,q[1]+(n[1]-q[1])*j/s+ux*off]);total+=l;};
+    let any=false;for(;k>=0&&k<P.length&&total<len;k+=at.dir){const b=out.length;push(c,P[k]);any=any||out.length>b;c=P[k];}
+    if(!any&&used.size>1||total>=len)break;
+    at=driveNear1455(c,any?h:(m.dir>0?Math.atan2(P[m.i+1][0]-P[m.i][0],P[m.i+1][1]-P[m.i][1]):Math.atan2(P[m.i][0]-P[m.i+1][0],P[m.i][1]-P[m.i+1][1]))*R2D,3,50,used);
+  }
+  return out;
+}
+function driveMeasure1455(pts){const s=[0];for(let i=1;i<pts.length;i++)s.push(s[i-1]+Math.hypot(pts[i][0]-pts[i-1][0],pts[i][1]-pts[i-1][1]));return s;}
+function driveAt1455(path,s){
+  const S=path.s,P=path.pts,n=P.length;if(s<=0||n<2){if(n<2)return P[0];const l=S[1]||1;return [P[0][0]+(P[1][0]-P[0][0])*s/l,P[0][1]+(P[1][1]-P[0][1])*s/l];}
+  let i=1;while(i<n-1&&S[i]<s)i++;const l=S[i]-S[i-1]||1,t=(s-S[i-1])/l;return [P[i-1][0]+(P[i][0]-P[i-1][0])*t,P[i-1][1]+(P[i][1]-P[i-1][1])*t];   /* 端の先は、まっすぐ延ばす */
+}
+/* ---- 測位が届いた ---- */
+function driveFix1455(lat,lon,speed,heading,acc,stamp){
+  const r=driveRun1455,now=performance.now();
+  if(!r.F)driveFrame1455(lat,lon);else if(Math.hypot(...driveXY1455(lat,lon))>5000)driveFrame1455(lat,lon);
+  const xy=driveXY1455(lat,lon),t=now-(Number.isFinite(stamp)?clamp(Date.now()-stamp,0,1500):0),old=r.fix,gap=old?(t-r.tFix)/1000:0;
+  if(old&&gap<=.05)return;
+  const dx=old?xy[0]-old.xy[0]:0,dy=old?xy[1]-old.xy[1]:0,moved=Math.hypot(dx,dy);
+  let v=Number.isFinite(speed)&&speed>=0?speed:(old&&gap<6?moved/gap:0);if(!Number.isFinite(speed)&&moved<Math.max(3,(acc||5)*.4))v=0;
+  driveSpeedMps=v;
+  let h=v>=1.5&&Number.isFinite(heading)&&heading>=0?heading:null;if(h===null&&v>=1.5&&moved>4)h=Math.atan2(dx,dy)*R2D;
+  if(h!==null){h=normalizeAngle(h);driveGpsAz=h;}
+  const usable=old&&gap>.2&&gap<3.5;
+  r.a=usable?clamp((v-r.v)/gap,-4,3):0;
+  r.yaw=usable&&h!==null&&r.h!==null&&v>=2?clamp(shortestAngleDelta(r.h,h)/gap,-35,35):0;if(Math.abs(r.yaw)<1.2)r.yaw=0;
+  if(v<.6){
+    /* 停車：測位のふらつきでは動かさない。15m以上のずれが続いたら、そこへ寄せる */
+    r.far=r.p&&Math.hypot(xy[0]-r.p[0],xy[1]-r.p[1])>Math.max(15,(acc||8)*1.5)?r.far+1:0;
+    if(!r.hold||r.far>=3){r.hold=r.far>=3||!r.p?xy:driveTarget1455(now).q||xy;r.far=0;}
+    r.path=null;
+  }else if(h===null&&r.h===null||v<1.5&&h===null){r.hold=xy;r.path=null;r.far=0;}   /* 歩く速さ：届いた位置へ寄せる */
+  else{
+    const H=h===null?r.h:h,len=v*DRIVE_LOST_S1455+50;let pts=null,way=null;
+    if(driveRoad1455){
+      const m=driveNear1455(xy,H,Math.max(12,Math.min(25,(acc||8)*1.5)),Math.abs(r.yaw)>10?18:32,null,r.way);
+      if(m){pts=driveRoadPath1455(m,len);way=m.L;if(pts.length<2)pts=null;}
+    }
+    if(!pts){   /* 道が無い・曲がっている最中：進む向きと曲がる速さから道のりを作る（曲がりは1.5秒ほどで弱める） */
+      way=null;pts=[xy];let x=xy[0],y=xy[1],A=H;const st=Math.max(.05,Math.min(.25,3/v));
+      for(let q=0;q<DRIVE_LOST_S1455;q+=st){A+=r.yaw*Math.exp(-q/1.5)*st;x+=Math.sin(A*D2R)*v*st;y+=Math.cos(A*D2R)*v*st;pts.push([x,y]);}
+    }
+    r.path={pts,s:driveMeasure1455(pts)};r.way=way;r.hold=null;r.far=0;r.h=H;
+  }
+  r.v=v;r.tFix=t;r.fix={xy,acc};r.noFix=false;
+  if(!r.p){r.p=xy.slice();r.u=[0,0];}
+  driveWaysEnsure1455(lat+(r.path?(driveAt1455(r.path,v*8)[1]-xy[1])/r.F.mLat:0),lon+(r.path?(driveAt1455(r.path,v*8)[0]-xy[0])/r.F.mLon:0));
+}
+/* ---- 時刻 now に居るはずの場所 q、進む速さ w、向き h ---- */
+function driveTarget1455(now){
+  const r=driveRun1455;if(r.hold||!r.path)return {q:r.hold||r.p,w:[0,0],h:null};
+  const t=Math.max(0,(now-r.tFix)/1000),T=DRIVE_LOST_S1455;
+  /* 加減速は最初の1.2秒だけ見込む。測位が途切れたら、終わりの3秒で静かに止まる */
+  const run=t=>{const k=Math.min(t,1.2),stop=r.a<0?r.v/-r.a:1e9,q=Math.min(k,stop),v1=Math.max(0,r.v+r.a*q);let s=r.v*q+.5*r.a*q*q+v1*Math.max(0,Math.min(t,T-3)-k);if(t>T-3){const e=Math.min(3,t-T+3);s+=v1*(e-e*e/6);}return s;};
+  const s=run(t),s2=run(t+.05),q=driveAt1455(r.path,s),q2=driveAt1455(r.path,s2),v=(s2-s)/.05;
+  if(t>T)r.noFix=true;
+  let h=null;if(r.v>=1.5){const a=driveAt1455(r.path,s-1.5),b=driveAt1455(r.path,s+Math.max(5,r.v*.9));h=Math.atan2(b[0]-a[0],b[1]-a[1])*R2D;}
+  return {q,w:[(q2[0]-q[0])/.05,(q2[1]-q[1])/.05],h,v};
+}
+/* ---- 1コマ ---- */
+function driveStep1455(now,dt){
+  const r=driveRun1455;let g=driveTarget1455(now);if(!g.q)return false;
+  if(Math.hypot(g.q[0]-r.p[0],g.q[1]-r.p[1])>90){r.p=g.q.slice();r.u=g.w.slice();r.jump++;}   /* 離れ過ぎ（トンネルの後など）は移る */
+  const n=Math.max(1,Math.ceil(dt/.034)),k=dt/n,W=DRIVE_W1455;
+  for(let i=1;i<=n;i++){
+    g=driveTarget1455(now-dt+k*i);
+    for(const j of [0,1]){r.u[j]+=(W*W*(g.q[j]-r.p[j])+2*W*(g.w[j]-r.u[j]))*k;}
+    const l=Math.hypot(g.w[0],g.w[1]);if(l>.3){const e=[g.w[0]/l,g.w[1]/l],f=r.u[0]*e[0]+r.u[1]*e[1];if(f<0){r.u[0]-=f*e[0];r.u[1]-=f*e[1];}}
+    r.p[0]+=r.u[0]*k;r.p[1]+=r.u[1]*k;
+  }
+  if(!r.path&&Math.hypot(r.u[0],r.u[1])<.05&&Math.hypot(g.q[0]-r.p[0],g.q[1]-r.p[1])<.1){r.u=[0,0];}
+  /* 向き */
+  const C=driveCompassAz;let to=g.h;
+  if(to!==null&&Number.isFinite(C)){const w=normalizeAngle(to-C);r.off=r.off===null?w:normalizeAngle(r.off+shortestAngleDelta(r.off,w)*(1-Math.exp(-dt/3)));}
+  if(to===null&&Number.isFinite(C)){to=normalizeAngle(C+(r.off||0));if(r.az!==null&&Math.abs(shortestAngleDelta(r.az,to))<(r.turning?.4:r.off===null?1.2:3))to=null;}
+  if(r.az===null){r.az=to===null?null:normalizeAngle(to);r.azRate=0;}
+  const e0=to===null||r.az===null?0:shortestAngleDelta(r.az,to);
+  r.turning=g.h===null&&to!==null&&Math.abs(e0)>.4;
+  if(r.az!==null)for(let i=0;i<n;i++){const e=to===null?0:shortestAngleDelta(r.az,to);r.azRate+=(DRIVE_WA1455*DRIVE_WA1455*e-2*DRIVE_WA1455*r.azRate)*k;r.az=normalizeAngle(r.az+r.azRate*k);}
+  return Math.hypot(r.u[0],r.u[1])>.15||Math.hypot(g.q[0]-r.p[0],g.q[1]-r.p[1])>.3||Math.abs(r.azRate)>.15||r.turning||!!r.path&&r.v>=.6&&!r.noFix;
+}
+/* 今の値を入力欄へ（向きは小数のまま。手で向きを変えている間と、離して4秒は触らない） */
+function drivePut1455(now){
+  const r=driveRun1455,F=r.F,lat=(F.lat+r.p[1]/F.mLat).toFixed(8),lon=(F.lon+r.p[0]/F.mLon).toFixed(8),fz=+el.focalLength.value;
+  highDetailClearForObserver1248(+lat,+lon);el.lat.value=lat;el.lon.value=lon;if(el.citySelect)el.citySelect.value=0;
+  driveLastLat=+lat;driveLastLon=+lon;walkMoved=true;if(phone1409)stickSpot1411=`${(+lat).toFixed(4)},${(+lon).toFixed(4)}`;
+  const fine=aimFineResolve(+el.facingAz.value,+el.facingAlt.value,fz),cur=fine?fine.az:+el.facingAz.value;
+  if(photoDragging||walkTurn!==0||r.setAz!==null&&Math.abs(shortestAngleDelta(r.setAz,cur))>.02)r.handUntil=now+4000;
+  if(now<r.handUntil){r.az=normalizeAngle(cur);r.azRate=0;r.setAz=cur;}
+  else if(r.az!==null){
+    if(r.setAz===null||Math.abs(shortestAngleDelta(cur,r.az))>=.04){
+      const alt=fine?fine.alt:+el.facingAlt.value;el.facingAz.value=String(Math.round(r.az)%360);
+      if(Math.round(fz)===fz)aimFineView={az:r.az,alt,focal:zoomFocal1384()??fz,uiAz:+el.facingAz.value,uiAlt:+el.facingAlt.value};
+      r.setAz=Math.round(fz)===fz?r.az:+el.facingAz.value;
+    }
+  }
+  if(placeNameVisible&&now-simAddressWalkAt>SIM_ADDRESS_WALK_INTERVAL_MS){simAddressWalkAt=now;updateSimAddress(+lat,+lon);}
+  if(!r.declAt||Math.hypot(r.p[0]-r.declAt[0],r.p[1]-r.declAt[1])>3000){r.declAt=r.p.slice();arMagneticDeclination=estimateJapanMagneticDeclination(+lat,+lon,new Date());}
+}
+const DRIVE_AHEAD1455={drive1455:true,sample:null,camera1226:null,playing:false};
+function driveDraw1455(now){
+  const r=driveRun1455,st=walk3dState1334();
+  if(walk3dTryDraw1334()){
+    state.lat=+el.lat.value;state.lon=+el.lon.value;r.frames++;r.slowAt=now;
+    const f=terrainFrameState1233();if(f.pending){f.pending=false;f.reason="";syncSimLoadingLabel();}
+    try{replay3dAhead1381(DRIVE_AHEAD1455);}catch(e){st.lastError="先読み: "+String(e&&e.message||e);}
+    return;
+  }
+  /* 3Dで描けないとき（始めた直後など）は、網を頼んで、今までの描き方を間をあけて使う */
+  if(!st.building&&!st.pendingTimer){st.allowWalk=true;walk3dSchedule1334();}
+  const o=r.slowPos,far=o?Math.hypot(r.p[0]-o[0],r.p[1]-o[1]):Infinity;
+  if(now-r.slowAt>=DRIVE_MIN_APPLY_MS&&far>=driveStepMetres()){r.slowAt=now;r.slowPos=r.p.slice();r.slow++;refreshTerrainWhileWalking();r.slowAt=performance.now();}
+}
+function driveRunEnd1455(){
+  const r=driveRun1455;if(!r.on)return;
+  r.on=false;if(!walkActive()&&!walkRaf)endWalk();
+}
+function driveLoop1455(){
+  const r=driveRun1455;if(r.raf)return;
+  const tick=now=>{
+    r.raf=0;if(!driveActive||!driveSmooth1455){driveRunEnd1455();return;}
+    r.raf=requestAnimationFrame(tick);
+    if(now-r.statusAt>250){r.statusAt=now;driveRenderStatus();}
+    if(!r.p){r.last=now;return;}
+    if(driveBlocked1455()){r.last=now;if(r.on)driveRunEnd1455();return;}
+    if(r.on&&!frameGateOk(now))return;
+    const dt=r.last?clamp((now-r.last)/1000,0,.3):.016;r.last=now;if(dt<=0)return;
+    if(driveStep1455(now,dt)){r.busyAt=now;if(!r.on){r.on=true;r.slowPos=null;}}
+    if(!r.on)return;
+    if(now-r.busyAt>2800){driveRunEnd1455();return;}
+    drivePut1455(now);driveDraw1455(now);
+  };
+  r.raf=requestAnimationFrame(tick);
+}
+/* 目の高さ：前後9mの地面をならす（10m格子の折れ目で上下に揺れない）。地面に近づき過ぎない */
+function driveGround1455(mesh,ex,ey,z){
+  const r=driveRun1455;if(!r.on||r.az===null||!Number.isFinite(z))return z;
+  const u=Math.hypot(r.u[0],r.u[1]),dx=u>1?r.u[0]/u:Math.sin(r.az*D2R),dy=u>1?r.u[1]/u:Math.cos(r.az*D2R);let s=0,w=0;
+  for(let d=-12;d<=12;d+=2){const g=mesh.groundAt(ex+dx*d,ey+dy*d);if(Number.isFinite(g)){const k=1-Math.abs(d)/14;s+=g*k;w+=k;}}
+  return w?Math.max(s/w,z-Math.max(0,eyeHeightAboveGroundM()-1)):z;
+}
+function driveSync1455(){
+  for(const [id,on] of [["driveSmoothBtn1455",driveSmooth1455],["driveRoadBtn1455",driveRoad1455]]){const b=document.getElementById(id);if(b){b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));const s=b.querySelector(".mono");if(s)s.textContent=on?"ON":"OFF";}}
+}
+function driveBind1455(){
+  const a=document.getElementById("driveSmoothBtn1455"),b=document.getElementById("driveRoadBtn1455");if(!a||!b)return;
+  a.addEventListener("click",()=>{driveSmooth1455=!driveSmooth1455;try{localStorage.setItem("starchaseDriveSmooth1455",driveSmooth1455?"1":"0");}catch(e){}
+    driveSync1455();if(driveActive){driveRunEnd1455();driveReset1455();driveLastLat=null;if(driveSmooth1455)driveLoop1455();}});
+  b.addEventListener("click",()=>{driveRoad1455=!driveRoad1455;try{localStorage.setItem("starchaseDriveRoad1455",driveRoad1455?"1":"0");}catch(e){}driveRun1455.way=null;driveSync1455();});
+  driveSync1455();
+}
+/* ═════ 【v1455】先読み：ドローンの移動もドライブも、データの読み込みで止まらない ═════
+   ・進む先の標高・衛星写真・道路・遠くの地形を、着く前に裏で取っておく。
+   ・足元の標高は1枚ずつ順番に待たず、まとめて取る。取れなかったときは今の網を残して取り直す。
+   ・新しい網ができる前に端へ来ても、遠くの網で描き続ける（重い描き方に落ちない）。
+   ・届いたデータのための全体の計算し直しは、止まってから1回だけ行う。 */
+const AHEAD1455={at:0,later:false,dem:0,photo:0,busy:0,lat:null,lon:null,t:0,dir:null,v:0,sky:null,redo:0,prep:0};
+function aheadMoving1455(){try{return !!(walk3dOn1334&&walkGo1455()&&walk3dState1334().last3d);}catch(e){return false;}}
+/* 届いたデータの描き直し：動いている間は後回し（網には、できしだい入る） */
+function aheadUpdate1455(){
+  if(!aheadMoving1455()){update();return;}
+  AHEAD1455.later=true;const st=walk3dState1334();if(!st.building&&!st.pendingTimer){st.allowWalk=true;walk3dSchedule1334();}
+}
+/* 足元の標高タイル：同じものを二重に取りに行かない */
+function aheadDem1455(x,y){
+  const st=walk3dState1334(),key=x+","+y;if(st.demTiles.has(key))return Promise.resolve(st.demTiles.get(key));
+  const w=st.demWait||(st.demWait=new Map());let p=w.get(key);
+  if(!p){p=walk3dDemTile1334(x,y).finally(()=>w.delete(key));w.set(key,p);}
+  return p;
+}
+function aheadRun1455(){
+  const a=AHEAD1455,now=performance.now();if(now-a.at<300)return;
+  const lat=+el.lat.value,lon=+el.lon.value,mL=Math.max(1,111320*Math.cos(lat*D2R));
+  if(a.lat!==null&&now-a.t<1500){const dx=(lon-a.lon)*mL,dy=(lat-a.lat)*111320,d=Math.hypot(dx,dy);if(d>.5){a.dir=[dx/d,dy/d];a.v=d/(now-a.t)*1000;}}
+  a.lat=lat;a.lon=lon;a.t=now;a.at=now;if(!a.dir||a.v<1)return;
+  const at=m=>[lat+a.dir[1]*m/111320,lon+a.dir[0]*m/mL];
+  /* 標高（z14）：20秒先（800〜3000m先）を中心に3.2km四方 */
+  const nT=16384,tx=lo=>(lo+180)/360*nT,ty=la=>{const r=la*D2R;return (1-Math.log(Math.tan(r)+1/Math.cos(r))/Math.PI)/2*nT;};
+  const p=at(clamp(a.v*20,800,3000)),st=walk3dState1334();
+  if(now>a.redo)for(let y=Math.floor(ty(p[0]+3200/111320));y<=Math.floor(ty(p[0]-3200/111320));y++)for(let x=Math.floor(tx(p[1]-3200/mL));x<=Math.floor(tx(p[1]+3200/mL));x++){
+    if(a.busy>=4||st.demTiles.has(x+","+y)||st.demWait&&st.demWait.has(x+","+y))continue;
+    a.busy++;a.dem++;aheadDem1455(x,y).catch(()=>{a.redo=performance.now()+3000;}).then(()=>{a.busy--;});
+  }
+  /* 衛星写真（z16）：次に貼る場所のぶん */
+  if(photoTextureOn&&photoTileQueue.length<10){
+    const q=at(clamp(a.v*15,600,2000)),[X,Y]=photoMercatorTile(q[0],q[1],16);
+    for(let dy=-2;dy<=2;dy++)for(let dx=-2;dx<=2;dx++){const x=Math.floor(X)+dx,y=Math.floor(Y)+dy;if(!photoTileMemo.has(`${photoTexSource}:16/${x}/${y}`)){a.photo++;photoTileFetch(16,x,y);}}
+  }
+  const w=at(clamp(a.v*8,100,600));try{driveWaysEnsure1455(w[0],w[1]);}catch(e){}
+}
+/* 空だけの描き直しで使う場所：300m動くまで同じ場所で計算する（太陽・月の向きの差は0.003°以内） */
+function aheadSkyPlace1455(){
+  const a=AHEAD1455,lat=+el.lat.value,lon=+el.lon.value;
+  if(!walkGo1455()){a.sky=null;return [lat,lon];}
+  const k=a.sky;if(!k||Math.hypot((lat-k[0])*111320,(lon-k[1])*111320*Math.cos(lat*D2R))>300)a.sky=[lat,lon];
+  return a.sky;
+}
+/* 止まったとき：後回しにした水域を当てる */
+function aheadEnd1455(){
+  const a=AHEAD1455;a.lat=null;a.dir=null;a.v=0;a.sky=null;a.later=false;
+  if(a.water){a.water=false;try{applyMapWaterToGrids(realTerrainState);}catch(e){}drawPhoto._confirmedWaterAzCache=null;drawPhoto._terrainRenderKey=null;}
+}
 function driveEyeMetres(){return clamp(+el.driveEye.value||0,0,5);}
 function driveStepMetres(){return clamp(+el.driveStep.value||12,5,100);}
 function driveSyncControls(){
@@ -36946,6 +37242,7 @@ function driveTargetAzimuth(){
   return normalizeAngle(driveCompassAz+shortestAngleDelta(driveCompassAz,driveGpsAz)*w);
 }
 function driveScheduleRender(){
+  if(driveSmooth1455&&driveActive&&driveRun1455.p){driveLoop1455();return;}   /* 【v1455】向きも1コマの中で決める */
   if(driveRafPending)return;
   driveRafPending=true;
   requestAnimationFrame(()=>{
@@ -36970,12 +37267,13 @@ function driveRenderStatus(){
   const source=Number.isFinite(driveGpsAz)&&driveSpeedMps>=4?"GPS"
     :(Number.isFinite(driveCompassAz)?"コンパス":"—");
   const speedKmh=driveSpeedMps*3.6;
+  const r1455=driveSmooth1455&&driveRun1455.p?driveRun1455:null;if(r1455)driveSmoothedAz=r1455.az;
   const need=Math.max(driveStepMetres(),driveSpeedMps*1.2);
   /* 【v952】1行に詰める。景色を隠さないことが最優先。 */
   const text=[
     `${driveSmoothedAz===null?"—":Math.round(driveSmoothedAz)+"°"} ${source}`,
     `${speedKmh<1?"停車中":speedKmh.toFixed(0)+"km/h"} ±${driveAccuracyM===null?"—":Math.round(driveAccuracyM)+"m"}`,
-    `次 ${Math.max(0,need-drivePendingMoveM).toFixed(0)}m`
+    r1455?(r1455.noFix?"測位待ち":r1455.v<.6?"停車":r1455.way?"道に沿う":"GPSの位置"):`次 ${Math.max(0,need-drivePendingMoveM).toFixed(0)}m`
   ];
   /* 【v1080】記録中はいちばん左に出す。 */
   if(typeof driveLogRecording!=="undefined"&&driveLogRecording&&driveLogTrack){
@@ -36998,6 +37296,7 @@ function driveHandlePosition(pos){
   if(typeof driveLogHandlePosition==="function")driveLogHandlePosition(c.latitude,c.longitude,c.speed,c.accuracy,Date.now(),c.altitude);   /* 【v1105】標高も渡す */
   /* 精度の悪い測位で観測地点を飛ばさない。 */
   if(driveAccuracyM!==null&&driveAccuracyM>DRIVE_MAX_ACCURACY_M){driveScheduleRender();return;}
+  if(driveSmooth1455&&!osmMapScreenOpen){const first=driveLastLat===null;driveFix1455(c.latitude,c.longitude,c.speed,c.heading,driveAccuracyM,pos.timestamp);if(first)driveApplyPosition(c.latitude,c.longitude);driveLoop1455();return;}   /* 【v1455】 */
   if(driveLastLat===null){driveApplyPosition(c.latitude,c.longitude);driveScheduleRender();return;}
   drivePendingMoveM=driveDistanceM(driveLastLat,driveLastLon,c.latitude,c.longitude);
   const need=Math.max(driveStepMetres(),driveSpeedMps*1.2);
@@ -37030,7 +37329,7 @@ async function startDriveMode(){
   el.driveModeBtn.setAttribute("aria-pressed","true");
   if(el.drivePanel)el.drivePanel.setAttribute("aria-hidden","false");
   driveLastLat=null;driveLastLon=null;driveSmoothedAz=null;driveCompassAz=null;driveGpsAz=null;
-  driveSpeedMps=0;driveAccuracyM=null;drivePendingMoveM=0;driveLastFrameAt=0;
+  driveSpeedMps=0;driveAccuracyM=null;drivePendingMoveM=0;driveLastFrameAt=0;driveReset1455();
   /* 目線の高さを足す。終わったら元へ戻す。 */
   drivePrevViewpointOffset=el.viewpointOffset?el.viewpointOffset.value:null;
   if(el.viewpointOffset){el.viewpointOffset.value=driveEyeMetres().toFixed(1);syncViewpointOffsetControl();}
@@ -37070,7 +37369,7 @@ async function startDriveMode(){
 function stopDriveMode(){
   if(!driveActive)return;
   if(typeof driveLogRecording!=="undefined"&&driveLogRecording)driveLogStop();   /* 【v1080】記録も閉じる */
-  driveActive=false;
+  driveActive=false;driveRunEnd1455();driveReset1455();   /* 【v1455】 */
   document.body.classList.remove("drive-active");
   el.driveModeBtn.classList.remove("active");
   el.driveModeBtn.setAttribute("aria-pressed","false");
@@ -37087,6 +37386,7 @@ function stopDriveMode(){
 if(el.driveModeBtn)el.driveModeBtn.addEventListener("click",()=>{
   if(driveActive)stopDriveMode();else startDriveMode();
 });
+driveBind1455();   /* 【v1455】 */
 if(el.driveEye)el.driveEye.addEventListener("input",()=>{
   driveSyncControls();
   if(driveActive&&el.viewpointOffset){el.viewpointOffset.value=driveEyeMetres().toFixed(1);syncViewpointOffsetControl();update();}
@@ -42512,7 +42812,8 @@ function worldMapRequestTile(z,x,y){
     .catch(()=>{ level.set(key,null); })
     .finally(()=>{
       worldMapPending--;
-      if(worldMapPending<=0){
+      if(worldMapPending<=0&&aheadMoving1455()){AHEAD1455.water=true;aheadUpdate1455();}   /* 【v1455】動いている間は、止まってからまとめて当てる */
+      else if(worldMapPending<=0){
         /* 到着が描画より遅れることがある。届いた時点で当て直して描き直す。 */
         if(typeof applyMapWaterToGrids==="function") applyMapWaterToGrids(realTerrainState);
         drawPhoto._confirmedWaterAzCache=null;
@@ -46142,6 +46443,7 @@ async function externalGeoCacheGet(id){
   return null;
 }
 async function externalGeoCacheSet(id,data){
+  if(cacheKindOf(id)!=="terrain"&&cacheKindOf(id)!=="photo-tile-v1")for(let i=0;i<120&&aheadMoving1455();i++)await new Promise(r=>setTimeout(r,1000));   /* 【v1455】大きな保存は止まってから */
   try{
     touchCacheEntry(id);
     if(cacheKindOf(id)==="terrain"||cacheKindOf(id)==="photo-tile-v1") scheduleCachePrune(); // 重いのは地形と写真。これを入れた時に整理する
@@ -46150,6 +46452,7 @@ async function externalGeoCacheSet(id,data){
     externalGeoCacheIdAdd(id);
   }catch(error){}
   if(cacheKindOf(id)==="water"&&Array.isArray(data)){
+    for(let i=0;i<120&&aheadMoving1455();i++)await new Promise(r=>setTimeout(r,1000));   /* 【v1455】 */
     /* localStorageの容量超過はpersistentSet側で吸収し、利用可能ならwindow.storageへ残る。 */
     await persistentSet(LAST_WATER_CACHE_FALLBACK_KEY,JSON.stringify({id,data,savedAt:Date.now()}));
   }
@@ -46785,7 +47088,7 @@ function requestOsmTrails(lat,lon){
     osmTrailState.loading=false;
     if(!osmTrailState.ways)return;
     drawPhoto._terrainRenderKey=null;
-    update();
+    aheadUpdate1455();   /* 【v1455】 */
   }).catch(()=>{if(osmTrailState.key===key)osmTrailState.loading=false;});
 }
 async function fetchOsmRoadWaysNetwork(lat,lon,radiusKm){
@@ -46823,7 +47126,7 @@ function requestOsmRoads(lat,lon){
     osmRoadState.loading=false;
     if(!osmRoadState.ways) return;
     drawPhoto._terrainRenderKey=null;
-    update();
+    aheadUpdate1455();   /* 【v1455】 */
   }).catch(()=>{ if(osmRoadState.key===key) osmRoadState.loading=false; });
 }
 /* ===== 線路(OSM railway) =====
@@ -46864,7 +47167,7 @@ function requestOsmRails(lat,lon){
     osmRailState.loading=false;
     if(!osmRailState.ways) return;
     drawPhoto._terrainRenderKey=null;
-    update();
+    aheadUpdate1455();   /* 【v1455】 */
   }).catch(()=>{ if(osmRailState.key===key) osmRailState.loading=false; });
 }
 
@@ -46948,7 +47251,7 @@ function requestOsmBridges(lat,lon){
     osmBridgeState.status=Array.isArray(osmBridgeState.ways)?"ready":"error";
     syncBridgeButtonStatus();
     drawPhoto._terrainRenderKey=null;
-    update();
+    aheadUpdate1455();   /* 【v1455】 */
   }).catch(()=>{
     if(osmBridgeState.key!==key) return;
     if(!lastBridgeFailure) lastBridgeFailure="通信エラー";
@@ -48026,7 +48329,7 @@ function refineTerrainWaterWithOsm(lat,lon,key,resultObj){
     if(realTerrainState.key===key||resultObj===realTerrainState){   /* 【v1019】歩いて鍵が変わっていても、対象が今の地形なら描き直す */
       realTerrainState._renderRevision=resultObj._renderRevision;
       drawPhoto._terrainRenderKey=null;
-      if(typeof update==="function") update();
+      aheadUpdate1455();   /* 【v1455】 */
     }
     /* 【v850】手前だけの下ごしらえだったときは、ここで本番を始める。
        **「ready」にも保存にも進まない。**
@@ -67742,13 +68045,14 @@ async function walk3dPrepare1334(){
   try{
     const x0=Math.floor(tx(lon0-3200/mLon)),x1=Math.floor(tx(lon0+3200/mLon)),y0=Math.floor(ty(lat0+3200/mLat)),y1=Math.floor(ty(lat0-3200/mLat));
     const tiles=new Map();
-    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)tiles.set(x+","+y,await walk3dDemTile1334(x,y));
+    for(let y=y0;y<=y1;y++)for(let x=x0;x<=x1;x++)tiles.set(x+","+y,aheadDem1455(x,y));
+    await Promise.all([...tiles].map(async([k,p])=>tiles.set(k,await p)));   /* 【v1455】まとめて取る */
     if(st.building!==key)return;
     const at=(gx,gy)=>{const X=Math.floor(gx/256),Y=Math.floor(gy/256);const t=tiles.get(X+","+Y);return t?t[(gy-Y*256)*256+(gx-X*256)]:NaN;};
     const z=new Float32Array(G*G),w=new Uint8Array(G*G);
+    const FX=new Float64Array(G),FY=new Float64Array(G);for(let i=0;i<G;i++){FX[i]=tx(lon0+(i-N)*S/mLon)*256-.5;FY[i]=ty(lat0+(i-N)*S/mLat)*256-.5;}   /* 【v1455】列・行ごとに1回だけ計算（値は同じ） */
     for(let iy=0;iy<G;iy++){if(iy%12===0){const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return;}}for(let ix=0;ix<G;ix++){
-      const la=lat0+(iy-N)*S/mLat,lo=lon0+(ix-N)*S/mLon;
-      const fx=tx(lo)*256-.5,fy=ty(la)*256-.5,gx=Math.floor(fx),gy=Math.floor(fy),u=fx-gx,v=fy-gy;
+      const fx=FX[ix],fy=FY[iy],gx=Math.floor(fx),gy=Math.floor(fy),u=fx-gx,v=fy-gy;
       const vs=[at(gx,gy),at(gx+1,gy),at(gx,gy+1),at(gx+1,gy+1)],ws=[(1-u)*(1-v),u*(1-v),(1-u)*v,u*v];
       let sum=0,wt=0;for(let q=0;q<4;q++)if(Number.isFinite(vs[q])){sum+=vs[q]*ws[q];wt+=ws[q];}
       const k=iy*G+ix;if(wt>.5)z[k]=sum/wt;else{z[k]=0;w[k]=1;}
@@ -67756,6 +68060,7 @@ async function walk3dPrepare1334(){
     near={S,N,G,z,w};
   }catch(e){near=null;st.lastError="足元の標高: "+String(e&&e.message||e);}
   if(st.building!==key)return;
+  if(!near&&st.mesh&&st.mesh.near&&walkGo1455()){st.building="";st.allowWalk=true;setTimeout(()=>{if(walkGo1455()){st.allowWalk=true;walk3dSchedule1334();}},1500);return;}   /* 【v1455】取れなかったら今の網のまま、取り直す */
   /* 【v1341】局所高精細データ（1m格子・半径200mまで）。本体 sampleLocalDetailElevation と同じ補間と外周のなじませ方。
      足元の10m格子にも混ぜ（岩の下に粗い面が残らないように）、さらに設定の間隔（1〜5m）の細かい網を重ねる。 */
   const LD=(typeof localDetailTerrainEnabled!=="undefined"&&localDetailTerrainEnabled&&localDetailTerrainData&&localDetailTerrainData.elevations)?localDetailTerrainData:null;
@@ -67791,19 +68096,20 @@ async function walk3dPrepare1334(){
     return zz[k]*(1-u)*(1-v)+zz[k+1]*u*(1-v)+zz[k+G]*(1-u)*v+zz[k+G+1]*u*v;
   };
   /* 網：近く（10m格子）と遠く（方位ごとの列を距離の順に縫い合わせる） */
-  const nearMesh=(()=>{
+  const nearMesh=await(async()=>{   /* 【v1455】細切れ */
     if(!near)return null;
     const v=new Float32Array(G*G*5),zz=near.z;
-    for(let iy=0;iy<G;iy++)for(let ix=0;ix<G;ix++){
+    for(let iy=0;iy<G;iy++){if(iy%20===0){const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return null;}}for(let ix=0;ix<G;ix++){
       const k=iy*G+ix,o=k*5;v[o]=(ix-N)*S;v[o+1]=(iy-N)*S;v[o+2]=zz[k];v[o+3]=near.w[k];
       let sl=0;if(ix>0&&ix<G-1&&iy>0&&iy<G-1)sl=Math.max(Math.abs(zz[k+1]-zz[k-1]),Math.abs(zz[k+G]-zz[k-G]))/(2*S);
       v[o+4]=sl>.35?1:0;
-    }
+    }}
     const idx=[],inside=(ix,iy)=>Math.hypot((ix-N)*S,(iy-N)*S)<=WALK3D_NEAR_R1334;
-    for(let iy=0;iy<G-1;iy++)for(let ix=0;ix<G-1;ix++){
+    for(let iy=0;iy<G-1;iy++){if(iy%20===0){const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return null;}}for(let ix=0;ix<G-1;ix++){
       if(!inside(ix,iy)||!inside(ix+1,iy)||!inside(ix,iy+1)||!inside(ix+1,iy+1))continue;
       const a=iy*G+ix,b=a+1,c=a+G,d=c+1;idx.push(a,b,d,a,d,c);
-    }
+    }}
+    {const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return null;}}
     if(phone1409&&photoAtlasOn1410){const q=nearBlocks1410(v,idx);return {v,idx:q.idx,blocks:q.list};}   /* 【v1410】 */
     return {v,idx:new Uint32Array(idx)};
   })();
@@ -67830,12 +68136,12 @@ async function walk3dPrepare1334(){
     return idx.length?{v,idx:new Uint32Array(idx)}:null;
   })();
   await walk3dBreath1381();if(st.building!==key)return;
-  const rayMesh=(()=>{
+  const rayMesh=await(async()=>{
     const rows=grid.length,start=[];let n=0;
     for(const row of grid){start.push(n);n+=Array.isArray(row)?row.length:0;}
     const v=new Float32Array(n*5),dist=new Float32Array(n),ord=new Float32Array(n),ok=new Uint8Array(n);
     let k=0;
-    for(const row of grid)for(const p of (row||[])){
+    for(const row of grid){{const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return null;}}for(const p of (row||[])){
       if(p&&Number.isFinite(p.lat)&&Number.isFinite(p.lon)){
         const x=(p.lon-lon0)*mLon,y=(p.lat-lat0)*mLat;
         v[k*5]=x;v[k*5+1]=y;v[k*5+2]=Number.isFinite(p.baseElevation)?p.baseElevation:0;v[k*5+3]=p.water?1:0;
@@ -67845,10 +68151,11 @@ async function walk3dPrepare1334(){
         ord[k]=Number.isFinite(p.distanceKm)?p.distanceKm*1000:dist[k];
       }
       k++;
-    }
+    }}
     const inner=near?WALK3D_RAY_R1334:-1,idx=[];
     const tri=(a,b,c)=>{if(!ok[a]||!ok[b]||!ok[c])return;if(dist[a]<inner&&dist[b]<inner&&dist[c]<inner)return;idx.push(a,b,c);};
     for(let r=0;r<rows;r++){
+      {const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return null;}}
       const A=start[r],na=(grid[r]||[]).length,r2=(r+1)%rows,B=start[r2],nb=(grid[r2]||[]).length;
       if(na<2||nb<2)continue;
       let i=0,j=0;
@@ -67859,11 +68166,12 @@ async function walk3dPrepare1334(){
     }
     return {v,idx:new Uint32Array(idx)};
   })();
-  await walk3dBreath1381();if(st.building!==key)return;
-  const lines=ways=>{
+  if(st.building!==key)return;await walk3dBreath1381();if(st.building!==key)return;
+  const lines=async ways=>{
     const verts=[],idx=[];
     if(!near||!Array.isArray(ways))return {v:new Float32Array(0),idx:new Uint32Array(0)};
     for(const way of ways){
+      {const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return {v:new Float32Array(0),idx:new Uint32Array(0)};}}
       const pts=way&&way.points;if(!Array.isArray(pts)||pts.length<2)continue;
       const half=Math.max(.5,(+way.widthM||4)/2);
       let seg=[];
@@ -67894,10 +68202,10 @@ async function walk3dPrepare1334(){
     }
     return {v:new Float32Array(verts),idx:new Uint32Array(idx)};
   };
-  const roads=roadLinesVisible?lines(osmRoadState.ways):lines(null);
-  const rails=railLinesVisible?lines(osmRailState.ways):lines(null);
+  const roads=await lines(roadLinesVisible?osmRoadState.ways:null);
+  const rails=await lines(railLinesVisible?osmRailState.ways:null);
   /* 【v1381】登山道（細いので幅は2.4m以上にする） */
-  const trails=trailLinesVisible&&Array.isArray(osmTrailState.ways)?lines(osmTrailState.ways.filter(w=>w&&(trailIncludeTrack||!w.track)).map(w=>({points:w.points,widthM:Math.max(2.4,+w.widthM||0)}))):lines(null);
+  const trails=await lines(trailLinesVisible&&Array.isArray(osmTrailState.ways)?(osmTrailState.ways.filter(w=>w&&(trailIncludeTrack||!w.track)).map(w=>({points:w.points,widthM:Math.max(2.4,+w.widthM||0)}))):null);
   await walk3dBreath1381();
   if(st.building!==key)return;
   /* GPUへ */
@@ -68648,7 +68956,7 @@ function replay3dAhead1381(replay){
     a.grid=true;a.gridRuns++;const token=++realTerrainState.requestToken,key=`${lat.toFixed(4)},${lon.toFixed(4)}`;
     buildRealTerrainProfile(lat,lon,token).then(result=>{
       a.grid=false;a.gridRetry=performance.now()+(result?0:5000);
-      if(!result||token!==realTerrainState.requestToken||driveLogReplayState1223!==replay||!replay3dActive1381())return;
+      if(!result||token!==realTerrainState.requestToken||(replay.drive1455?!aheadMoving1455():driveLogReplayState1223!==replay||!replay3dActive1381()))return;
       dropStaleWaterState(lat,lon);applyCachedWaterRings(result);
       Object.assign(realTerrainState,{key,failedKey:'',...result});
       terrainMotionInvalidate1224();terrainMotionPrepare1224();applyDroneAltitudeHold();
@@ -68685,7 +68993,7 @@ function walk3dTryDraw1334(){
        向きや高さだけを変えるのは、この歩きで一度3Dを使ったあとだけ（その場の旋回は今までどおり）。 */
     /* 【v1343】その場の上昇・下降（F/V・自動の上昇下降）も3Dで描く。高さだけなので網はそのまま使える。 */
     /* 【v1347】その場の旋回・見上げ（A/D・W/S・左スティック）も3Dで描く。網は全方位なので、向きだけ変えて描ける。 */
-    if(!(walkForward!==0||walkStrafe!==0)&&!(st.usedSinceStop&&walkActive())&&!walk3dViewOnly1347()&&!replay3dCall1381&&!keep3dCall1449)return walk3dNote1334("移動でない");
+    if(!walkGo1455()&&!(st.usedSinceStop&&walkActive())&&!walk3dViewOnly1347()&&!replay3dCall1381&&!keep3dCall1449)return walk3dNote1334("移動でない");
     const replay1381=driveLogReplayState1223;
     if(!replay3dOn1381&&(replay1381?.playing||replay1381?.follow))return walk3dNote1334("記録の再生中");   /* 【v1381】再生も3Dで描く */
     if(arActive)return walk3dNote1334("AR");
@@ -68709,19 +69017,20 @@ function walk3dTryDraw1334(){
     const lat=+el.lat.value,lon=+el.lon.value;
     const ex=(lon-mesh.lon0)*mesh.mLon,ey=(lat-mesh.lat0)*mesh.mLat;
     const travel=Math.hypot(ex,ey);
-    if(travel>(replay3dCall1381?REPLAY3D_MAX_TRAVEL1381:camActive1386()?(camDolly1388.pair?CAM_DOLLY_MAX1392+5000:CAM_DOLLY_REACH1388+100):WALK3D_MAX_TRAVEL1334))return walk3dNote1334("網の範囲の外");
+    if(travel>(replay3dCall1381?REPLAY3D_MAX_TRAVEL1381:camActive1386()?(camDolly1388.pair?CAM_DOLLY_MAX1392+5000:CAM_DOLLY_REACH1388+100):walkGo1455()?REPLAY3D_MAX_TRAVEL1381:WALK3D_MAX_TRAVEL1334))return walk3dNote1334("網の範囲の外");   /* 【v1455】動いている間は、次の網ができるまで今の網で描き続ける */
     /* 700mを越えたら、歩きながら今の場所を中心に網を作り直しておく（遠くの列はそのまま使える）。
        【v1335】速く動くほど早めに作り直す（網の外へ出る前に間に合わせる）。 */
     const pilotOn=camPilotOn1424()&&!camRec1387.on;   /* 【v1424】操縦の記録の再生は、歩きと同じように先の地形と写真を読みながら進む */
-    let speed1335=10;try{speed1335=pilotOn?camDolly1388.plan.speed:walkSpeedMps(walkFast);}catch(e){}
+    let speed1335=10;try{speed1335=pilotOn?camDolly1388.plan.speed:driveOn1455()?driveRun1455.v:walkSpeedMps(walkFast);}catch(e){}
     if(travel>(replay3dCall1381?REPLAY3D_REBUILD_M1381:Math.max(200,700-speed1335*2.5))&&(!camActive1386()||pilotOn)&&!st.building&&(pilotOn||!st.pendingTimer)){st.allowWalk=true;walk3dSchedule1334();}
-    if(walkForward!==0||walkStrafe!==0){walk3dAtlasAhead1345(lat,lon,az,speed1335);walk3dPhotoSync1345(mesh);}
+    if(walkGo1455()){walk3dAtlasAhead1345(lat,lon,az,speed1335);walk3dPhotoSync1345(mesh);}
     else if(replay3dCall1381||pilotOn)walk3dPhotoSync1345(mesh);
     const drawn1381=(fish1439?fishDraw1439:walk3dDrawCore1340)(null,{sky,mesh,ex,ey,W,H,az,alt,lat,lon});
     if(drawn1381)st.shown1449=true;   /* 【v1449】 */
     gpu1410.hold=0;if(pace1410&&drawn1381)fenceSet1410(st.gl);
     if(drawn1381)miniLive1423();
-    if(drawn1381&&replay1381)try{state.lat=lat;state.lon=lon;replay3dOverlay1381(W,H);}catch(e){st.lastError="軌跡: "+String(e&&e.message||e);}   /* 【v1381】 */
+    if(drawn1381&&walkGo1455())try{aheadRun1455();if(!driveOn1455())replay3dAhead1381(DRIVE_AHEAD1455);}catch(e){st.lastError="先読み: "+String(e&&e.message||e);}   /* 【v1455】 */
+    if(drawn1381&&(replay1381||driveOn1455()))try{state.lat=lat;state.lon=lon;replay3dOverlay1381(W,H);}catch(e){st.lastError="軌跡: "+String(e&&e.message||e);}   /* 【v1381】 */
     return drawn1381;
   }catch(e){
     st.drawing=false;st.errors++;st.lastError=String(e&&e.message||e);
@@ -68875,6 +69184,7 @@ function walk3dDrawCore1340(near,o){
     /* 目の高さ：足元の格子（網と同じ標高）＋三脚などの高さ */
     let ground=mesh.groundAt(ex,ey);
     if(!Number.isFinite(ground)){const s2=terrainMotionGround1224(lat,lon);ground=Number.isFinite(s2)?s2:(realTerrainState.observerElevation||0);}
+    if(!near)ground=driveGround1455(mesh,ex,ey,ground);   /* 【v1455】 */
     const eye=[ex,ey,near?near.eyeZ:walk3dEyeZ1351(ground)];
     /* カメラ（本体の project() と同じ向きの取り方） */
     const A=fc?fc.A:(az+walk3dNorth1393(mesh,lat,lon,az))*D2R,B=fc?fc.B:alt*D2R;
@@ -70871,7 +71181,7 @@ function cloudSkyBind1441(){
 let walk3dSkyOnly1342=false;const WALK3D_SKY_DONE1342={walk3dSkyDone1342:true};
 function walk3dRefreshSky1342(az,alt){
   const st=walk3dState1334();const t0=performance.now();
-  state.facingAz=az;state.facingAlt=alt;state.lat=+el.lat.value;state.lon=+el.lon.value;
+  state.facingAz=az;state.facingAlt=alt;[state.lat,state.lon]=aheadSkyPlace1455();   /* 【v1455】 */
   walk3dSkyOnly1342=true;
   try{drawPhoto(photoCtx,state);}
   catch(e){if(e!==WALK3D_SKY_DONE1342)throw e;}
@@ -70892,7 +71202,7 @@ function walk3dDefer1334(ctx){
   if(!st.last3d||st.drawing)return false;
   try{
     if(typeof photoCtx==="undefined"||ctx!==photoCtx)return false;
-    if(!(walkForward!==0||walkStrafe!==0)&&!(st.usedSinceStop&&(walkActive()||walk3dViewOnly1347()))&&!replay3dActive1381())return false;
+    if(!walkGo1455()&&!(st.usedSinceStop&&(walkActive()||walk3dViewOnly1347()))&&!replay3dActive1381())return false;
   }catch(e){return false;}
   st.deferred=(st.deferred||0)+1;
   return true;
@@ -70906,7 +71216,7 @@ function walk3dAtlasAhead1345(lat,lon,az,speed){
   const st=walk3dState1334(),now=performance.now();
   if(!photoTextureOn||now-(st.atlasAheadAt||0)<250)return;
   st.atlasAheadAt=now;
-  const ahead=Math.min(600,Math.max(0,(+speed||0)*1.5))*(walkForward<0?-1:walkForward>0?1:0);
+  const ahead=Math.min(600,Math.max(0,(+speed||0)*(walkGo1455()?8:1.5)))*(driveOn1455()?1:walkForward<0?-1:walkForward>0?1:0);
   const A=az*D2R,mLon=Math.max(1,111320*Math.cos(lat*D2R));
   walk3dAtlasAheadOn1345=true;
   try{photoAtlasEnsure(lat+ahead*Math.cos(A)/111320,lon+ahead*Math.sin(A)/mLon);}
@@ -71488,6 +71798,7 @@ const favMove1375=(()=>{
 let terrainMoveLastDraw1224=-Infinity,terrainMoveLastBuild1224=-Infinity,terrainMoveBuildOrigin1224=null;
 let terrainRequestTarget1224='',terrainRequestActive1224='';
 function terrainMotionPrepare1224(){
+  if(walk3dSkyOnly1342&&aheadMoving1455()){const n=performance.now();if(n-AHEAD1455.prep<700)return;AHEAD1455.prep=n;}   /* 【v1455】空だけの描き直しでは、稜線の計算を1秒に1〜2回に */
   const lat=+el.lat.value,lon=+el.lon.value;
   const sample=terrainMotionGround1224(lat,lon),ground=sample===null?0:sample;
   if(Number.isFinite(ground)&&ground!==realTerrainState.observerElevation){
@@ -72758,7 +73069,7 @@ let walkTurn=0,walkPitch=0,walkRise=0;
 let walkRaf=0,walkLastTime=0,walkBusy=false,walkPending=false,walkMoved=false;
 
 function walkActive(){
-  return walkForward!==0||walkStrafe!==0||walkTurn!==0||walkPitch!==0||walkRise!==0;
+  return walkForward!==0||walkStrafe!==0||walkTurn!==0||walkPitch!==0||walkRise!==0||driveOn1455();   /* 【v1455】 */
 }
 /* 位置を動かさない操作(向き・仰角・上昇)は地形データの作り直しが要らず、
    描き直すだけで済むので移動よりずっと軽い。 */
@@ -73057,7 +73368,7 @@ function startWalkLoop(){
   walkLastTime=performance.now();   /* 【v1075】v1057 の縮小をやめた（黒い一瞬と描き直し 2 回の原因） */
   const walkTick=now=>{
     walkRaf=0;
-    if(!walkActive()){ descentPress1415="";endWalk(); return; }
+    if(!walkActive()||driveOn1455()&&walkForward===0&&walkStrafe===0&&walkTurn===0&&walkPitch===0&&walkRise===0){ descentPress1415="";endWalk(); return; }
     if(!frameGateOk(now)){walkRaf=requestAnimationFrame(walkTick);return;}   /* 【v982】dt は持ち越す */
     const dt=Math.min(.25,Math.max(0,(now-walkLastTime)/1000));
     walkLastTime=now;
@@ -73075,12 +73386,14 @@ function startWalkLoop(){
 
 /* 移動を終えたら、通常の取得経路を一度通して水域・海岸線・山名を本来の精度へ戻す。 */
 function endWalk(){
+  if(driveOn1455()){if(walkRaf){cancelAnimationFrame(walkRaf);walkRaf=0;}return;}   /* 【v1455】走っている間は、止まった扱いにしない */
   /* 【v1077】動いている間は止めていた衛星写真の貼り直しを、ここで始める。 */
   if(typeof photoAtlasEnsure==="function"&&typeof photoTextureOn!=="undefined"&&photoTextureOn){
     const plat=+el.lat.value,plon=+el.lon.value;
     if(Number.isFinite(plat)&&Number.isFinite(plon))photoAtlasEnsure(plat,plon);
   }
   if(walkRaf){cancelAnimationFrame(walkRaf);walkRaf=0;}
+  aheadEnd1455();   /* 【v1455】 */
   /* 【v1334】3Dで描いていたなら、今の方式で正確に描き直す（地形の取り直しは下の requestRealTerrainProfile）。 */
   if(walk3dEndWalk1334()){
     walk3dState1334().last3d=false;
