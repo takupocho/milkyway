@@ -6295,6 +6295,15 @@ body.fs-sim .photo-canvas-wrap{--sim-ui-photo-top1256:108px;--sim-ui-map-top1256
 .train-picker-small1264 .train-picker-count-label1264 span{font-size:8px;}
 .train-picker-small1264 .train-picker-formation-canvas1264{height:110px;}
 .train-picker-small1264 .train-picker-rotate1264{margin-bottom:1px;padding:2px 8px;font-size:9px;}
+/* 【v1473】列車を大きく見る */
+#pickRow1473{display:flex;justify-content:center;gap:8px;}
+#pickBig1473{position:fixed;inset:0;z-index:2147483000;display:flex;flex-direction:column;background:radial-gradient(ellipse at 50% 58%,#28405c 0%,#14243c 45%,#070f1f 100%);}
+#pickBig1473 canvas{flex:1 1 0;width:100%;height:auto;min-height:0;margin:0;touch-action:none;cursor:grab;}
+#trainPickerFormationCanvas1264{cursor:grab;}
+#pickBig1473 .pick-bar1473{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:8px 12px;padding:8px 10px calc(10px + env(safe-area-inset-bottom));}
+#pickBig1473 .pick-bar1473 *{margin-bottom:0;}
+#pickBig1473 .train-picker-zoom1267{margin:0;}
+#pickBig1473 button{min-height:38px;padding:4px 16px;font-size:15px;box-shadow:none;}
 /* v1267: keep the original preview bounds; the renderer caps zoom to fit them. */
 .train-picker-formation-canvas1264{touch-action:none;user-select:none;-webkit-user-select:none;}
 .train-picker-zoom1267{display:flex;align-items:center;justify-content:center;gap:7px;margin:0 auto 7px;color:#a1bdce;font:500 9px/1.4 system-ui,sans-serif;}
@@ -10091,9 +10100,9 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre></deta
                           <button id="trainPickerPlus1264" type="button" aria-label="1両増やす">＋</button>
                         </div>
                         <p class="train-picker-count-label1264">両編成 <span>（最大4両）</span></p>
+                        <div id="pickRow1473"><button id="trainPickerRotate1264" class="train-picker-rotate1264" type="button" aria-pressed="true">回転を止める</button><button id="trainPickerBig1473" class="train-picker-rotate1264" type="button">大きく見る</button></div>
                         <canvas id="trainPickerFormationCanvas1264" class="train-picker-formation-canvas1264" role="img" aria-label="選択した列車の編成プレビュー"></canvas>
-                        <div class="train-picker-zoom1267" role="group" aria-label="編成プレビューの拡大"><button id="trainPickerZoomMinus1267" type="button" aria-label="プレビューを縮小" disabled>−</button><button id="trainPickerZoomReset1267" class="train-picker-zoom-reset1267" type="button" title="元の大きさに戻す" aria-label="プレビューを元の大きさに戻す（現在100%）">100%</button><button id="trainPickerZoomPlus1267" type="button" aria-label="プレビューを拡大">＋</button><span>ピンチ・ホイールで拡大</span></div>
-                        <button id="trainPickerRotate1264" class="train-picker-rotate1264" type="button" aria-pressed="true">回転を止める</button>
+                        <div class="train-picker-zoom1267" role="group" aria-label="編成プレビューの拡大"><button id="trainPickerZoomMinus1267" type="button" aria-label="プレビューを縮小" disabled>−</button><button id="trainPickerZoomReset1267" class="train-picker-zoom-reset1267" type="button" title="元の大きさに戻す" aria-label="プレビューを元の大きさに戻す（現在100%）">100%</button><button id="trainPickerZoomPlus1267" type="button" aria-label="プレビューを拡大">＋</button><span>ドラッグで回す・ピンチ／ホイールで拡大</span></div>
                       </div>
                       <p id="trainPickerError1264" class="train-picker-error1264" role="status" hidden></p>
                       <div class="train-picker-footer1264"><p id="trainPickerName1264" class="train-picker-name1264" aria-live="polite"></p><button id="trainPickerContinue1264" class="train-picker-continue1264" type="button">次へ <span aria-hidden="true">›</span></button></div>
@@ -11076,7 +11085,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1470-light";
+const APP_VERSION="1473-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",otokoyamaClean:"男山",nagoyamaClean:"名古山霊苑",umedaskyClean:"梅田スカイビル",umedaTown:"梅田の街",himejiTown:"姫路の街",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama","nagoyamaClean"],order:null,crash:null};
@@ -25533,7 +25542,7 @@ function trainChaseApply(){
    描画は30fps上限、重い地形取得は最大2回/秒。既存の品質設定は変えない。 */
 function trainChaseRefreshTerrain(now=performance.now()){
   const slot=trainLockTarget();
-  if(!trainChaseOn||!trainChasePose||!slot||slot.visible===false)return;
+  if(!trainChaseOn||!trainChasePose||!slot||slot.visible===false||chase3dActive1472())return;
   const key=`${(+el.lat.value).toFixed(4)},${(+el.lon.value).toFixed(4)}`;
   if(realTerrainState.key===key)return;
   /* 次の地形が届くまで、取得済み地形の継続描画を許可する。 */
@@ -28681,8 +28690,8 @@ function setSimLoadingShown(next){
 function syncSimLoadingLabel(){
   if(!el.simLoadingLabel) return;
   const frame=terrainFrameState1233();
-  el.simLoadingLabel.textContent=frame.pending?(frame.completed?'地形を準備中 · 景色を保持しています':'地形データを準備しています'):'地形データ読み込み中…';
-  const busy=()=>terrainFramePending1233()||!!walkBusy||!!(realTerrainState&&realTerrainState.loadingKey);
+  el.simLoadingLabel.textContent=frame.pending||lean1471.holding?(frame.completed?'地形を準備中 · 景色を保持しています':'地形データを準備しています'):'地形データ読み込み中…';
+  const busy=()=>terrainFramePending1233()||lean1471.holding||!!walkBusy||!!(realTerrainState&&realTerrainState.loadingKey);
   if(busy()){
     clearTimeout(simLoadingOffTimer);simLoadingOffTimer=0;
     if(!simLoadingShown&&!simLoadingOnTimer){
@@ -35616,6 +35625,7 @@ function playbackTick(now){
      追跡カメラは従来どおり。地図を全面表示中は隠れた写真を描かない。 */
   /* 【v1395】3Dで動いている間は、画面全体の更新（250msごと）をせず、時計と天体だけを進める。
      絵は歩きの3Dが同じコマで描く。止まったあとは今までの再生に戻る。 */
+  playLeave1472();   /* 【v1472】 */
   if(playbackMove1395&&!liveOn&&!finished&&!trainChaseOn&&!lockAzToTrain&&walk3dMovingNow1345()){
     playbackWriteMinutes1275(playbackVisualMinutes);
     const jdMove=jdForSliderMinutes(playbackVisualMinutes);
@@ -35625,6 +35635,17 @@ function playbackTick(now){
     requestAnimationFrame(playbackTick);
     return;
   }
+  if(playbackMove1395&&!liveOn&&!finished&&(trainChaseOn||lockAzToTrain)){   /* 【v1472】 */
+    playbackWriteMinutes1275(playbackVisualMinutes);
+    const jd1472=jdForSliderMinutes(playbackVisualMinutes);
+    refreshPlaybackCelestialState(jd1472,norm360(raDecToAltAz(GC.ra,GC.dec,jd1472,+el.lat.value,+el.lon.value).az));
+    if(!frameGateOk(now)||chase3dDraw1472()){
+      updatePlaybackClockLabel(playbackVisualMinutes);
+      if(now-playbackLastUiTime>=250){playbackLastUiTime=now;drawDial(dialCtx,state);}
+      requestAnimationFrame(playbackTick);
+      return;
+    }
+  }else if(chase3d1472.on)chase3dStop1472(false);
   const playbackUiUpdateDue=now-playbackLastUiTime>=(liveLight?1000:250) || finished;   /* 【v1211】追跡でも全UI更新は4回/秒に抑える */
   if(!playbackUiUpdateDue&&(!liveLight||liveSmoothTrain)&&now-playbackLastRenderTime>=targetFrameMs-1){
     playbackLastRenderTime=now;
@@ -35651,7 +35672,7 @@ function playbackTick(now){
       const newAz=norm360(gcAA.az);
       refreshPlaybackCelestialState(jdPreview,newAz);
       updatePlaybackClockLabel(playbackVisualMinutes);
-      drawPhoto(photoCtx,state);
+      const cost1472=performance.now();drawPhoto(photoCtx,state);playCost1472(performance.now()-cost1472);playGo1472();   /* 【v1472】 */
       drawDial(dialCtx,state);
       drawCompassStrip(compassCtx,state);
     }
@@ -35683,7 +35704,7 @@ function playbackTick(now){
     const gcAA=raDecToAltAz(GC.ra,GC.dec,jdPreview,state.lat,state.lon);
     if(!liveMapOnly){
       refreshPlaybackCelestialState(jdPreview,norm360(gcAA.az));
-      drawPhoto(photoCtx,state);
+      const cost1472=performance.now();drawPhoto(photoCtx,state);playCost1472(performance.now()-cost1472);playGo1472();   /* 【v1472】 */
       drawDial(dialCtx,state);
       drawCompassStrip(compassCtx,state);
     }
@@ -35693,7 +35714,7 @@ function playbackTick(now){
 }
 function stopPlayback(commit=true){
   if(liveOn&&!liveInternalStop){liveOn=false;clearInterval(liveTimer);liveTimer=0;if(livePrevSpeed!==null)el.animationSpeedSelect.value=livePrevSpeed;syncDisplayPopupControls();}   /* 【v1186】 */
-  const cam1386=playbackTimer==="cam";if(cam1386)camRelease1386();   /* 【v1386】 */
+  const chase1472=chase3d1472.on;const cam1386=playbackTimer==="cam";if(cam1386)camRelease1386();   /* 【v1386】 */
   playbackTimer=null;playbackDir1395=1;if(!camRec1387.on)try{camRecSync1387();}catch(e){}
   if(cam1386){cameraMoveState.fromCut=cameraMoveState.fromCut&&camSeq1386.finish===true;syncCameraMoveControls();}
   el.playPauseBtn.textContent="▶";
@@ -35703,6 +35724,7 @@ function stopPlayback(commit=true){
   if(commit){
     /* v1275: 0.1秒で止め、スライダーの粗い目盛りへ戻さない。 */
     playbackWriteMinutes1275(Math.round(playbackVisualMinutes*600)/600);
+    if(chase1472)chase3dStop1472(true);   /* 【v1472】 */
     update();
   }
 }
@@ -38039,7 +38061,7 @@ function toggleHomeScreen1250(){return setHomeScreenOpen1250(!homeScreenOpen1250
 function homeScreenOutsideAction1252(event){
   if(!homeScreenOpen1250)return;
   const target=event.target;
-  if(!target||el.homeScreenOverlay.contains(target)||el.popupHomeBtn?.contains(target))return;
+  if(!target||pick1473.big&&pick1473.big.contains(target)||el.homeScreenOverlay.contains(target)||el.popupHomeBtn?.contains(target))return;
   const control=target.closest?.('button,a[href],input,select,textarea,[tabindex],[role="button"]');
   if(control&&!control.disabled&&control!==document.body&&control!==document.documentElement)setHomeScreenOpen1250(false,{restoreFocus:false});
 }
@@ -49811,6 +49833,7 @@ function drawKmzOneBuilding(targetCtx,s,toXY,W,H,phase,slot,opaqueRecords=null){
   /* 【v1120】町は観測地点を囲んでいるので、中心までの距離（＝0）で切ってはいけない。 */
   const isTown=townSpecOf(slot.town)!==null;
   if(!Number.isFinite(base.distanceKm)||(!isTown&&base.distanceKm<.003)||base.distanceKm>120)return;
+  if(!isTown&&kmzAway1472(s,slot,cfg))return;   /* 【v1472】画面の外 */
   /* 手前の地形だけの稜線が作れるなら地形のあとに描く（奥の山に隠されない）。
      作れないときだけ、従来どおり地形の前に描いて全部に隠させる。 */
   /* 【v853】水面へ映すための段。
@@ -50046,7 +50069,7 @@ function drawKmzOneBuilding(targetCtx,s,toXY,W,H,phase,slot,opaqueRecords=null){
   }
   if(reflectionPass&&projected.length)railReflectionModel1280(slot,vertexProjectionCache,mirrorZ,eye,earthRadius,kmzProject);
   recordTrainPhotoPick(targetCtx,phase,slot,projected,nearSky,cfg);   /* 【v1208】描画済み面をタップ時に使う。 */
-  if(khCovered1465(slot,phase,targetCtx))projected.length=0;   /* 【v1465】 */
+  if(khCovered1465(slot,phase,targetCtx)||khWait1471(slot))projected.length=0;   /* 【v1465】 */
   projected.sort((a,b)=>b.depth-a.depth);const daylight=clamp(s.twilight,0,1),night=[4,5,8],day=[54,60,52];
   /* 【v931】シルエットの濃さ。0で今までどおり、100で真っ黒。 */
   const silhouetteKeep=1-clamp(kmzSilhouetteDarkness,0,100)/100;
@@ -52256,7 +52279,7 @@ function terrainFrameBegin1233(ctx,s){
     syncSimLoadingLabel();
   }
   if(!report.pending)return true;
-  terrainFrameRestore1233(ctx);
+  if(!keepPic1471(ctx))terrainFrameRestore1233(ctx);   /* 【v1471】3Dで動いた直後は、控え（古い絵）へ戻さない */
   if(primary){frame.held++;terrainFrameRequest1233();}
   return false;
 }
@@ -52271,7 +52294,7 @@ function terrainFrameComplete1233(ctx,s){
     frame.context.setTransform(1,0,0,1,0,0);frame.context.globalAlpha=1;
     frame.context.globalCompositeOperation='copy';frame.context.drawImage(ctx.canvas,0,0);
   }finally{frame.context.restore();}
-  frame.origin=[s.lat,s.lon];frame.completed++;frame.pending=false;frame.reason='';
+  picDone1471(ctx);frame.origin=[s.lat,s.lon];frame.completed++;frame.pending=false;frame.reason='';
   clearTimeout(frame.retryTimer);frame.retryTimer=0;
   drawPhoto._terrainFrameStable={pending:false,origin:frame.origin,completed:frame.completed,held:frame.held};
   syncSimLoadingLabel();
@@ -52284,7 +52307,7 @@ function terrainFrameFailed1233(ctx,error){
   if(ctx!==photoCtx)throw error;
   // A failed renderer may have left a saved clipping region on the context.
   // Reset the primary context before restoring the entire completed picture.
-  ctx.canvas.width=ctx.canvas.width;terrainFrameRestore1233(ctx);
+  lean1471.fresh="";ctx.canvas.width=ctx.canvas.width;terrainFrameRestore1233(ctx);
   frame.pending=true;frame.reason='render';frame.held++;
   drawPhoto._terrainRenderKey=null;glTerrain.uploadedKey=null;
   drawPhoto._terrainFrameStable={pending:true,origin:frame.origin,completed:frame.completed,held:frame.held};
@@ -52901,6 +52924,183 @@ function celestialMwReflectionPaint1349(ctx,E){
         }
 
 }
+/* =========================================================
+   【v1471】ムダな描写をやめる
+   ① 3Dの網を作っている間は、古い描き方（方位ごとの帯・面の列車）を見せず、直前の景色を保つ（hold1471）。
+   ② 3Dで全体を描くコマでは、その下に隠れて見えない古い水面・昼の地形・映り込みを作らない（skip1471）。
+   ③ リアルな列車のファイルを読んでいる間は、今までの面の車体を出さない（khWait1471）。
+   3Dを使えないとき（雲海の中・ARなど・WebGL2が無い・時間切れ）は、今までの描き方のまま。
+   localStorage starchaseLean1471="0" で全部もとに戻せる。
+   ========================================================= */
+var lean1471={on:(()=>{try{return localStorage.getItem("starchaseLean1471")!=="0";}catch(e){return true;}})(),
+  at:0,err:0,failAt:-1e9,skip:false,holds:0,skips:0,bad:0,fresh:"",timer:0,holding:false};
+const LEAN_WAIT1471=9000;
+/* この場所の網か（写真・水域・道路の版だけが古いのは、作り直しの間そのまま使ってよい） */
+function meshHere1471(m){
+  if(!m||!m.key)return false;const a=m.key.split("|"),b=walk3dKey1334().split("|");
+  return a[0]===b[0]&&a[1]===b[1]&&a[2]===b[2]&&m.detailKey===walk3dDetailKey1341();
+}
+function can3d1471(ctx){
+  return !!(lean1471.on&&!walk3dSkyOnly1342&&typeof photoCtx!=="undefined"&&ctx===photoCtx&&TERRAIN_RENDERER==="layered"&&walk3dOn1334&&walk3dNearOn1340&&walk3dFullOn1353&&
+    !arActive&&!showBelowHorizon&&!photoDragging&&!camRec1387.on&&!cameraPano.playing&&!highDetailOn&&!cloudSeaVisible);
+}
+/* ① 網ができるまで待つか。true なら古い描き方をせず、いまの絵のまま */
+function hold1471(ctx){
+  const q=lean1471;
+  const end=()=>{q.at=0;q.holding=false;return false;};
+  try{
+    if(!can3d1471(ctx)||(playbackTimer&&(trainChaseOn||lockAzToTrain))||walkActive()||zoomActive1384()||camActive1386()||replay3dActive1381()||(driveLogReplayState1223&&(driveLogReplayState1223.playing||driveLogReplayState1223.follow)))return end();
+    const st=walk3dState1334();
+    if(meshHere1471(st.mesh)||!Array.isArray(realTerrainState.rayGrid)||realTerrainState.rayGrid.length<360)return end();
+    const g=walk3dGl1334();if(!g||g.gl.isContextLost())return end();
+    const now=performance.now();
+    if(!q.at){q.at=now;q.err=st.errors;}
+    if(st.errors>q.err||now-q.at>LEAN_WAIT1471){q.holding=false;return false;}   /* 作れないときは、いつもの描き方へ */
+    q.holding=true;q.holds++;
+    if(!keepPic1471(ctx))terrainFrameRestore1233(ctx);
+    if(!st.building){clearTimeout(st.pendingTimer);st.pendingTimer=0;walk3dSchedule1334(30);}
+    if(!q.timer)q.timer=setTimeout(()=>{q.timer=0;if(q.holding)scheduleUpdate();},1000);   /* 時間切れを見張る */
+    syncSimLoadingLabel();
+    return true;
+  }catch(e){return end();}
+}
+/* 画面にいま出ている絵が、控え（terrainFrameState1233）より新しい：3Dで動いた直後など。そのまま残す */
+function keepPic1471(ctx){return lean1471.on&&ctx===photoCtx&&lean1471.fresh===ctx.canvas.width+"x"+ctx.canvas.height;}
+function picDone1471(ctx){lean1471.fresh=ctx===photoCtx?ctx.canvas.width+"x"+ctx.canvas.height:lean1471.fresh;}
+/* ② このコマは3Dが画面の全部を覆うか */
+function skip1471(ctx,s){
+  const q=lean1471;q.skip=false;
+  try{
+    if(!can3d1471(ctx)||performance.now()-q.failAt<5000)return false;
+    if(terrainMeshLinesVisible||waterRayDiagVisible||seaDiagVisible)return false;
+    if(sunsetModeOn&&sunsetModeWeight(s)>.002)return false;   /* 夕焼けの演出は、映り込みの型を使う */
+    const st=walk3dState1334();
+    if(st.drawing||!st.mesh||!st.mesh.nearVao||!walk3dFullOk1353())return false;
+    if(mobileLensMode!=="fisheye"&&!(walk3dNearCutKm1340()>0))return false;
+    if(!(walk3dNearReachKm1341(st.mesh,+el.lat.value,+el.lon.value)>=1))return false;
+    if(!st.gl||st.gl.isContextLost())return false;
+    q.skip=true;q.skips++;return true;
+  }catch(e){return false;}
+}
+/* 省いたのに3Dが描けなかった：次のコマは省かずに描き直す */
+function skipBad1471(ctx){
+  const q=lean1471;q.bad++;q.failAt=performance.now();q.skip=false;
+  if(keepPic1471(ctx)||terrainFrameState1233().completed)terrainFrameRestore1233(ctx);
+  drawPhoto._terrainRenderKey=null;scheduleUpdate();
+}
+/* ③ リアルな列車のファイルを読んでいる途中か */
+function khWait1471(slot){
+  if(!lean1471.on)return false;
+  const M=khModel1466(slot);
+  if(!M||!slot.visible||!khOn1465||khFail1466||!khAllow1467(slot)||arActive||slot.glow||slot.silhouette||!slot.model||!slot.model.trainPoses)return false;
+  const q=khSet1469(slot);if(q.some(m=>m.state===-1)||q.every(m=>m.state===2))return false;
+  const now=performance.now();
+  for(const m of q){if(m.state===0)khLoad1465(m);if(m.state===1&&now-(m.t1471||now)>LEAN_WAIT1471)return false;}
+  return true;
+}
+/* 流れ星の水面の映り込み：省いたコマには古い水面の型が無いので、3Dの水面の型を使う */
+function meteorMask1471(){
+  if(!lean1471.skip)return drawPhoto._waterSurfaceMaskCanvas;
+  const st=walk3dState1334();return st.maskOk1379?st.waterMask1379:null;
+}
+var meteorUntil1471=0;
+function meteorNeed1471(){return waterReflectionEnabled&&performance.now()<meteorUntil1471;}
+function meteorPre1471(){   /* 流す直前に1回だけ、水面の型を用意する */
+  if(!lean1471.skip||!waterReflectionEnabled||playbackTimer||walkActive())return;
+  const had=meteorNeed1471();meteorUntil1471=performance.now()+8000;if(!had)try{update();}catch(e){}
+}
+/* 【v1472】画面に写らない列車・駅の計算を省く。
+   列車は車両の位置（trainPoses）、駅は模型の点から「中心と半径」を出し、前照灯の光の届く分（160m）も足して、
+   画面の左右の端（切り取りと同じ1.3倍の余裕）より丸ごと外か、丸ごと後ろのときだけ省く。上下は見ない＝少しでも写るかもしれない物は残す。 */
+var kmzBall1472=new WeakMap();
+function kmzBallOf1472(slot){
+  const m=slot.model;let b=kmzBall1472.get(m);if(b)return b;
+  let x0=Infinity,x1=-Infinity,y0=Infinity,y1=-Infinity,pad=0;
+  const add=p=>{x0=Math.min(x0,p[0]);x1=Math.max(x1,p[0]);y0=Math.min(y0,p[1]);y1=Math.max(y1,p[1]);};
+  if(slot.train){if(!m.trainPoses||!m.trainPoses.length)return null;for(const p of m.trainPoses)add([p.x,p.y]);pad=30+160;}
+  else for(const t of m.triangles)for(const v of t)add(v);
+  b={x:(x0+x1)/2,y:(y0+y1)/2,r:Math.hypot(x1-x0,y1-y0)/2+pad+5};
+  if(![b.x,b.y,b.r].every(Number.isFinite))return null;
+  kmzBall1472.set(m,b);return b;
+}
+function kmzAway1472(s,slot,cfg){
+  try{
+    if(!lean1471.on||arActive||mobileLensMode==="fisheye"||!slot.model||!Array.isArray(slot.model.triangles)||!(slot.train||/^🧱 駅/.test(String(slot.fileName||""))))return false;
+    const b=kmzBallOf1472(slot);if(!b)return false;
+    const h=cfg.heading*D2R,e=(b.x*Math.cos(h)+b.y*Math.sin(h))*cfg.scale,n=(-b.x*Math.sin(h)+b.y*Math.cos(h))*cfg.scale;
+    const p=kmzDestinationPoint(cfg.lat,cfg.lon,Math.atan2(e,n)*R2D,Math.hypot(e,n)/1000),q=terrainDistanceAndBearing(s.lat,s.lon,p.lat,p.lon),d=q.distanceKm*1000;
+    const R=b.r*cfg.scale*1.05+d*.002,a=(q.bearing-s.facingAz)*D2R,eye=Math.abs(realTerrainState.observerElevation||0)+Math.abs(eyeHeightAboveGroundM());
+    const U=3*(Math.abs(cfg.altitude||0)+eye)+d*d/12742000+100;
+    const f=Math.cos(a)*d*cos(s.facingAlt)+R+Math.abs(sin(s.facingAlt))*U;   /* いちばん前に来る点の、正面方向の距離（多めに見る） */
+    if(!Number.isFinite(f)||!Number.isFinite(R))return false;
+    return f<0||Math.abs(Math.sin(a))*d-R>f*Math.tan(clamp(s.fovH,1,179)/2*D2R)*1.3;
+  }catch(e){return false;}
+}
+/* 3Dの模型の網から外すのは、時間の再生中だけ（止まったら全部入れ直す＝向きを変えてもすぐ見える） */
+function kmzAwayPlay1472(slot,cfg){return playbackTimer===true&&!photoDragging&&!zoomActive1384()&&!camActive1386()&&!walkActive()&&kmzAway1472(state,slot,cfg);}
+/* 再生中、3kmより遠くて画面の外にいる列車は、形の組み直しを1/4秒に1回にする（止まったら必ずその場で組み直す） */
+var trainRest1472=new WeakMap(),trainRestBusy1472=false;
+function trainRestNow1472(slot){
+  if(trainRestBusy1472||playbackTimer!==true||!lean1471.on||!slot||!slot.train||!slot.train.run||!slot.model)return false;
+  const now=performance.now(),q=trainRest1472.get(slot);
+  if(q&&q.at>now&&q.model===slot.model&&q.az===state.facingAz&&q.fov===state.fovH)return true;
+  let far=false;trainRestBusy1472=true;   /* 設定を読む途中でここへ戻ってきても、くり返さない */
+  try{const c=kmzSlotSettings(slot);far=terrainDistanceAndBearing(state.lat,state.lon,c.lat,c.lon).distanceKm>3&&kmzAway1472(state,slot,c);}catch(e){}finally{trainRestBusy1472=false;}
+  trainRest1472.set(slot,far?{at:now+250,model:null,az:state.facingAz,fov:state.fovH}:{at:0});
+  return false;
+}
+function trainRestSet1472(slot){const q=trainRest1472.get(slot);if(q&&q.at)q.model=slot.model;}
+/* 【v1472】「列車を追いかける」「中心に固定」での時間の再生も、登山ログの再生（v1381）と同じ3Dの描き方にする。
+   これまでは止めた絵の描き方で、毎コマ景色全体を作り直していた。描けないときは今までの描き方へ戻る。 */
+var chase3d1472={on:false,frames:0,kmzAt:0,badAt:-1e9,replay:{chase1472:true,playing:true,sample:null}};
+function chase3dActive1472(){return chase3d1472.on&&playbackTimer===true&&!liveOn&&(trainChaseOn||lockAzToTrain)&&walk3dState1334().last3d;}
+function chase3dDraw1472(){
+  const q=chase3d1472,st=walk3dState1334(),now=performance.now();
+  try{
+    if(!lean1471.on||!walk3dOn1334||!playbackMove1395||arActive||liveOn||playbackTimer!==true||!(trainChaseOn||lockAzToTrain)||osmMapScreenOpen||cloudSeaVisible||showBelowHorizon||sunsetNow1472()
+      ||document.hidden||camRec1387.on||walkActive()||camActive1386()||zoomActive1384()||now-q.badAt<2000||phone1409&&!phoneSmooth1411)return chase3dStop1472(false);
+    if(driveLogReplayState1223&&(driveLogReplayState1223.playing||driveLogReplayState1223.follow))return chase3dStop1472(false);
+    if(!st.gl||st.gl.isContextLost()||!st.mesh||!st.mesh.nearVao||!st.sky)return chase3dStop1472(false);
+    if(walk3dSettle1344)walk3dSettleFinish1344("再生");
+    railSimTick();if(trainChaseOn)trainChaseApply();trainLockApply();
+    const fine=(trainChaseOn&&trainCameraFineAim())||aimFineResolve(+el.facingAz.value,+el.facingAlt.value,+el.focalLength.value);
+    state.lat=+el.lat.value;state.lon=+el.lon.value;state.facingAz=fine?fine.az:+el.facingAz.value;state.facingAlt=fine?fine.alt:+el.facingAlt.value;
+    if(now-q.kmzAt>(photoDragging?100:500)){q.kmzAt=now;walk3dKmzEnsure1355(st.mesh);}   /* 遠くの列車も動かす */
+    replay3dCall1381=true;q.run=true;let ok=false;
+    try{ok=walk3dTryDraw1334();}finally{replay3dCall1381=false;q.run=false;}
+    if(!ok){q.badAt=now;return chase3dStop1472(false);}
+    q.on=true;q.frames++;st.usedSinceStop=true;st.last3d=true;
+    const frame=terrainFrameState1233();if(frame.pending){frame.pending=false;frame.reason="";syncSimLoadingLabel();}
+    const f=trainCameraTargetPose();q.replay.sample=f?{lat:f.lat,lon:f.lon}:null;
+    if(trainChaseOn)replay3dAhead1381(q.replay);
+    return true;
+  }catch(e){st.lastError="列車の追跡: "+String(e&&e.message||e);q.badAt=now;return chase3dStop1472(false);}
+}
+/* やめるとき。render=true（再生を止めた）は、写真と網がそろうまで今の絵で待ってから精密な絵にする */
+function chase3dStop1472(render){
+  const q=chase3d1472;if(!q.on)return false;q.on=false;
+  const st=walk3dState1334();
+  if(render&&!walkActive()&&!photoDragging&&!camActive1386()){st.usedSinceStop=true;replay3dStop1381(true);}
+  else if(!render){st.usedSinceStop=false;st.last3d=false;drawPhoto._terrainRenderKey=null;}
+  return false;
+}
+/* 夕焼けの演出（赤い色）は3Dの動く絵に入らないので、出ている間は今までの描き方 */
+function sunsetNow1472(){try{return sunsetModeOn&&sunsetModeWeight(state)>.002;}catch(e){return false;}}
+/* 止まった絵のまま再生を押したとき：1コマが重い場面（平均45ms超）なら、動かしたときと同じ3Dの描き方に入る。
+   軽い場面では、今までどおり精密な絵のまま再生する。 */
+var playSlow1472={ms:0,n:0,auto:false};
+function playGo1472(){
+  const q=playSlow1472;
+  if(!lean1471.on||q.n<2||q.ms<=45||sunsetNow1472()||playbackTimer!==true||skRun1429.on||walk3dSettle1344||!skPhone1447()||camActive1386())return;
+  q.n=0;q.auto=true;skResume1447();
+}
+/* 自動で入ったあと、夕焼けの演出が始まったら精密な絵へ戻る */
+function playLeave1472(){
+  const q=playSlow1472;if(!q.auto)return;
+  if(playbackTimer!==true||!skRun1429.on){q.auto=false;return;}
+  if(sunsetNow1472()&&!photoDragging&&!walkActive()){q.auto=false;q.n=0;skRelease1429(false);}
+}
+function playCost1472(ms){const q=playSlow1472;q.ms=q.n?q.ms*.6+ms*.4:ms;q.n++;}
 var keep3dOn1449=true,keep3dCall1449=false,keep3d1449={at:0,n:0,last:""};
 /* 【v1449】直前まで3Dで全体を描いていて、網だけが作り直し待ちのとき（止めた直後に写真や水域が届いたときなど）：
    いつもの描き方だと、お城も桜もない古い地形が一瞬見えていた。網ができるまで今の網で3Dのまま描く。 */
@@ -52938,6 +53138,7 @@ function drawPhotoInner1323(ctx,s){
   highDetailClearForObserver1248();
   terrainMotionPrepare1224();
   if(!walk3dSkyOnly1342&&!terrainFrameBegin1233(ctx,s))return;   /* 【v1342】空だけのときは移動先の地形の下準備をしない */
+  if(!walk3dSkyOnly1342&&hold1471(ctx))return;   /* 【v1471】3Dの網ができるまで、いまの景色のまま */
   try{
   powerCountFrame();   /* 【v982】実測コマ数 */
   actMon.draw++;   /* 【v983】 */
@@ -54266,8 +54467,9 @@ function drawPhotoInner1323(ctx,s){
       /* 【v911】夜は昼用レイヤーを作らない。
          作ったかどうかを鍵へ入れておかないと、
          **夜のまま焼いた地形を朝になってから使い回して、古い昼用レイヤーが出てしまう**。 */
+      const lean3d1471=skip1471(ctx,s);   /* 【v1471】3Dが全部覆うコマ */
       const dayTerrainLayerNeeded=dayFactor>0;
-      const terrainRenderKey=terrainGeometryKey+"|"+(dayTerrainLayerNeeded?"day":"night-only")+skKey1429()+hkKey1431()+gfKey1433()+umKey1434()+ogKey1437()+groveKey1452()+twKey1459();   /* 【v1429】 */
+      const terrainRenderKey=terrainGeometryKey+"|"+(dayTerrainLayerNeeded?"day":"night-only")+(lean3d1471?"|n3":"")+skKey1429()+hkKey1431()+gfKey1433()+umKey1434()+ogKey1437()+groveKey1452()+twKey1459();   /* 【v1429】 */
       const terrainNeedsRender=walk3dSkyOnly1342?false:(terrainCanvasResized||dayTerrainCanvasResized||waterMaskResized||drawPhoto._terrainRenderKey!==terrainRenderKey);   /* 【v1342】空だけのときは地形を作り直さない */
       if(terrainNeedsRender)actMonTerrainWhy(drawPhoto._terrainRenderKey,terrainRenderKey,terrainCanvasResized||dayTerrainCanvasResized||waterMaskResized);   /* 【v984】 */
       const bandStyles={
@@ -54460,8 +54662,9 @@ function drawPhotoInner1323(ctx,s){
         /* 水際では従来の距離走査が湖面を0件と判定することがある。
            直接投影した内水面があれば、最終水域マスクを正としてリフレ生成を続ける。 */
         const layeredWater1308=TERRAIN_RENDERER==="layered"||(TERRAIN_RENDERER==="legacy"&&gradingRects1302.length);
-        const directWaterItems1307=!highDetailOn&&layeredWater1308?directInlandWaterGeometry():[];
-        waterMirrorScene1307={lat:s.lat,lon:s.lon,items:directWaterItems1307};
+        const early1471=lean3d1471&&!meteorNeed1471();   /* 【v1471】映り込みは3Dが描くので、輪郭は使うときだけ計算する */
+        const directWaterItems1307=early1471?[]:!highDetailOn&&layeredWater1308?directInlandWaterGeometry():[];
+        waterMirrorScene1307=early1471?{lat:s.lat,lon:s.lon,get items(){const v=!highDetailOn&&layeredWater1308?directInlandWaterGeometry():[];Object.defineProperty(this,"items",{value:v,writable:true,configurable:true});return v;}}:{lat:s.lat,lon:s.lon,items:directWaterItems1307};
         const mirrorSegmentsMemo1308=new Map();
         waterMirrorScene1307.segmentsAt=bearing=>{
           if(!Number.isFinite(bearing)||TERRAIN_RENDERER==="world")return [];
@@ -54482,6 +54685,7 @@ function drawPhotoInner1323(ctx,s){
            drawPhoto._waterMirrorMesh1308?.key===terrainGeometryKey){
           waterMirrorScene1307.surfaceAt1308=waterMirrorMeshSampler1308(drawPhoto._waterMirrorMesh1308,waterAtlas);
         }
+        if(early1471)return false;
         const directInlandReflectionAvailable=directWaterItems1307.length>0;
         if(!waterReflectionEnabled||(!confirmedWaterAz.some(Boolean)&&!directInlandReflectionAvailable)) return false;
         if(cloudSeaCoversGround()) return false;
@@ -54583,6 +54787,7 @@ function drawPhotoInner1323(ctx,s){
           reflectedRidgeRuns,reflectedRidgePaths,reflectionHorizonYByX
         }=reflectionGeometry;
         if(!runs.length) return false;
+        if(lean3d1471){waterReflectionHorizonYByX=reflectionHorizonYByX;meteorReflectionWaterPath=meteorWaterPath;return false;}   /* 【v1471】映り込みは3Dが描く */
 
         ctx.save();ctx.clip(waterMask);
 
@@ -60540,7 +60745,8 @@ function drawPhotoInner1323(ctx,s){
           finally{normalSeparateWaterColorPass=false;}
           if(layeredPainted){
             const __w0=performance.now();
-            if(photoWaterOff()){
+            if(lean3d1471){renderWaterMaskContext.clearRect(0,0,W,H);}   /* 【v1471】水面は3Dが描く */
+            else if(photoWaterOff()){
               /* 【v1000】水域OFF：水面のマスクは空。細密水面・内水面・色の段は通さない。橋だけ描き直す。 */
               renderWaterMaskContext.clearRect(0,0,W,H);
               const fm=drawPhoto._normalFineWaterMaskCanvas;
@@ -60884,7 +61090,7 @@ function drawPhotoInner1323(ctx,s){
           /* 【v911】昼用レイヤーは dayFactor>0 のときしか画面へ出ない（下の合成を参照）。
              完全な夜では作るだけ無駄なので飛ばす。
              山の映り込みも同じ if(dayFactor>0) で守られている。 */
-          if(dayTerrainLayerNeeded)renderTerrainVariant(dayTerrainCanvas,1,clamp(.65+s.lp.base*.2,0,1),"replay");
+          if(dayTerrainLayerNeeded&&!lean3d1471)renderTerrainVariant(dayTerrainCanvas,1,clamp(.65+s.lp.base*.2,0,1),"replay");
           wmctx=realWaterMaskContext;
           sharedTerrainProjectionPass="off";sharedTerrainProjectionCache=null;
           drawPhoto._terrainRenderKey=terrainRenderKey;
@@ -60902,10 +61108,12 @@ function drawPhotoInner1323(ctx,s){
       walk3dCaptureSky1334(ctx,s,dayFactor,groundFilter);   /* 【v1334】前進中の3D表示の空 */
       try{walk3dCelStash1348({s,toXY,W,H,vis,scale,projectReflectedMilkyWayPoint,constellationAltAzForReflection,activeTerrainProfile,atmosphericCelestialRGB,autoShowConstName,darumaSunActive,isConfirmedWaterDirection:typeof isConfirmedWaterDirection==="function"?isConfirmedWaterDirection:null,moonDisplay1322,starTrailReflectionRuns,starTrailTaperAlphaByStep,starTrailTaperWidthByStep,useDiagonalFisheye,dayFactor});}catch(e){walk3dCelStash1348(null);}   /* 【v1348】 */
       if(walk3dSkyOnly1342)throw WALK3D_SKY_DONE1342;   /* 【v1342】空だけ描き直すときはここで抜ける */
+      if(!lean3d1471){
       ctx.save();ctx.filter=groundFilter;
       ctx.globalAlpha=terrainDisplayAlpha;ctx.drawImage(terrainCanvas,0,0,W,H);
       if(dayFactor>0){ctx.globalAlpha=terrainDisplayAlpha*dayFactor;ctx.drawImage(dayTerrainCanvas,0,0,W,H);}
       ctx.restore();
+      }
       /* 【v910】ここにあった「方位操作中の水面保持」（v734の aimWaterHoldCanvas）は削除した。
 
          ドラッグしていない間に水面の画素だけを別Canvasへ取っておき、
@@ -60933,6 +61141,7 @@ function drawPhotoInner1323(ctx,s){
       try{
         const near3d=walk3dNearDraw1340(ctx,s,dayFactor,groundFilter);
         drawPhoto._near3dShown1365=!!near3d;   /* 【v1365】 */
+        if(lean3d1471&&!near3d){skipBad1471(ctx);}   /* 【v1471】 */
         if(ctx===photoCtx)walk3dState1334().shown1449=!!near3d&&walk3dFullOk1353();   /* 【v1449】 */
         if(near3d){
           ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.filter="none";
@@ -66930,7 +67139,7 @@ function walk3dBridgeSync1339(mesh){
    保っている海抜（droneHoldElevation）を使う。今までは「足元の地面＋上空の高さ」だったので、
    移動中の3Dだけ山の上で目が持ち上がり、谷で下がっていた。 */
 function walk3dEyeZ1351(ground){
-  try{if(Number.isFinite(droneHoldElevation)&&cameraRiseM>0)return droneHoldElevation;}catch(e){}
+  try{if(Number.isFinite(droneHoldElevation)&&cameraRiseM>0)return chase3d1472.run?Math.max(droneHoldElevation,ground+1.6):droneHoldElevation;}catch(e){}   /* 【v1472】列車を追う間、山あいで地面の中に入らない */
   if(standLift1376()!==0){const g=groundElevationM();if(Number.isFinite(g))ground=g;}   /* 【v1376】面との差を測った標高にそろえる */
   return ground+eyeHeightAboveGroundM();
 }
@@ -66991,7 +67200,7 @@ function walk3dCaptureSky1334(ctx,s,dayFactor,groundFilter){
 }
 
 /* ---- 止まっている間に網を用意する ---- */
-function walk3dSchedule1334(){
+function walk3dSchedule1334(wait){
   const st=walk3dState1334();
   if(st.pendingTimer)return;
   st.pendingTimer=setTimeout(()=>{
@@ -67003,7 +67212,7 @@ function walk3dSchedule1334(){
     st.allowWalk=false;
     if(busy){walk3dSchedule1334();return;}
     walk3dPrepare1334().catch(e=>{st.errors++;st.lastError=String(e&&e.message||e);st.building="";});
-  },450);
+  },wait||450);
 }
 const walk3dIds1334=new WeakMap();let walk3dIdNext1334=1;
 function walk3dId1334(o){if(!o||typeof o!=="object")return 0;let v=walk3dIds1334.get(o);if(!v){v=walk3dIdNext1334++;walk3dIds1334.set(o,v);}return v;}
@@ -67364,7 +67573,7 @@ function khPhoneShow1467(){
   b.textContent="リアルな列車："+(khPhone1467?"ON":"OFF");b.classList.toggle("active",khPhone1467);b.setAttribute("aria-pressed",String(khPhone1467));
 }
 function khPhoneSet1467(v){
-  khPhone1467=!!v&&phone1409;khFail1466=false;khErr1465="";
+  khPhone1467=!!v&&phone1409;khFail1466=false;khErr1465="";pick1473.off=false;for(const M of Object.values(KH_MODELS1466))M.none1473=false;trainPickerState1264.drawKey="";
   for(const M of Object.values(KH_MODELS1466)){if(M.state===-1)M.state=0;if(!khPhone1467&&M.state===2){M.state=0;if(M.dec&&M.dec.img&&M.dec.img.close)M.dec.img.close();M.dec=null;khFree1467(M);}}
   if(!khPhone1467){khLayer1465.fresh=false;khLayer1465.canvas=khLayer1465.own=null;for(const s of kmzSlots)if(s&&s.train&&khModel1466(s))delete s._runOffsetM;}
   khPhoneShow1467();walk3dPhotoRedraw1359();
@@ -67392,8 +67601,8 @@ const KH_BODY1466=Object.fromEntries(Object.values(KH_MODELS1466).filter(m=>m.bo
 let khOn1465=true,khErr1465="",khFail1466=false;   /* state 0=未 1=読み込み中 2=使える -1=無い */
 function khModel1466(slot){   /* その列車の代表の模型（無ければ今までの車体） */
   const t=slot&&slot.train;if(!t)return null;const m=KH_BODY1466[t.body];if(m)return m;
-  if(t.body===KAKOGAWA_BODY_KEY)return t.cars===2?KH_MODELS1466.k103:null;
-  if(t.body===SHINTETSU_5000_BODY_KEY)return t.cars>=2&&!(t.run&&t.run.sim&&t.run.sim.route==="bantan")?KH_MODELS1466.sMc:null;   /* 播但線のはまかぜは、この車体を借りているだけ */
+  if(t.body===KAKOGAWA_BODY_KEY)return t.cars===2||!(t.run&&t.run.sim)?KH_MODELS1466.k103:null;   /* 【v1473】自由に置く列車は何両でも */
+  if(t.body===SHINTETSU_5000_BODY_KEY)return (t.cars>=2||!(t.run&&t.run.sim))&&!(t.run&&t.run.sim&&t.run.sim.route==="bantan")?KH_MODELS1466.sMc:null;   /* 播但線のはまかぜは、この車体を借りているだけ */
   return null;
 }
 /* 【v1469】列車に使う模型のすべて */
@@ -67402,11 +67611,12 @@ function khSet1469(slot){const M=khModel1466(slot);return !M?[]:M===KH_MODELS146
 function khCar1469(M,i,n,down,route){
   const K=KH_MODELS1466;if(M!==K.k103&&M!==K.sMc)return {M,alt:0,flip:(down?1:-1)*(route==="bantan"?-1:1)};
   const p=down?n-1-i:i;   /* 終点側から数えて何両目か。実車は向きを変えずに往復する */
+  if(M===K.k103&&n>2)return {M,alt:p%2?2:1,flip:i===0?-1:(n-1-i)%2?-1:1};   /* 【v1473】2両＋2両 */
   if(p>0&&p<n-1)return {M:K.sM,alt:p%2?2:1,flip:down?1:-1};
   return {M,alt:p===0?1:2,flip:i===n-1?1:-1};
 }
 function khLoad1465(M){
-  if(M.state||phone1409&&!khPhone1467)return;M.state=1;
+  if(M.state||phone1409&&!khPhone1467)return;M.state=1;M.t1471=performance.now();
   (async()=>{
     try{
       const buf=await khFetch1467(M),v=new DataView(buf);
@@ -67414,12 +67624,13 @@ function khLoad1465(M){
       const unit=v.getFloat32(8,true),nv=v.getUint32(12,true),ni=v.getUint32(16,true),nOp=v.getUint32(20,true),nj=v.getUint32(24,true);
       let o=28;const vb=new Uint8Array(buf,o,nv*20);o+=nv*20;const ib=new Uint16Array(buf,o,ni);o+=ni*2;if(o%4)o+=4-o%4;
       const img=await createImageBitmap(new Blob([new Uint8Array(buf,o,nj)],{type:"image/jpeg"}),{imageOrientation:"none",premultiplyAlpha:"none",colorSpaceConversion:"none",...(phone1409?{resizeWidth:2560,resizeHeight:1280,resizeQuality:"high"}:{})});
-      if(phone1409&&!khPhone1467){img.close();M.state=0;return;}
+      if(phone1409&&!khPhone1467){img.close();M.state=0;M.pick1473=false;return;}
       M.dec={unit,nv,ni,nOp,vb,ib,img};M.state=2;
       trainHeadlightMeshCache=null;
       for(const s of kmzSlots)if(s&&s.model&&khSet1469(s).includes(M)){if(s.train.run){delete s._runOffsetM;s.model._runPose=null;s.model._jrRigidPose=null;}else{const m=buildTrainModel(s.train);if(m)s.model=m;}}
-      walk3dPhotoRedraw1359();
-    }catch(e){M.state=-1;M.err=khErr1465=String(e&&e.message||e);console.warn("[kiha1465]",M.key,khErr1465);if(phone1409)showSkySearchPopup((KH_NAME1467[M.key]||M.key)+"のリアルな列車を出せません："+M.err+"<br>今までの列車で表示します");}
+      if(!M.pick1473||kmzSlots.some(s=>s&&s.train&&khSet1469(s).includes(M)))walk3dPhotoRedraw1359();
+      pickLoaded1473(M,true);
+    }catch(e){if(M.pick1473){M.state=0;console.warn("[pick1473]",M.key,e);pickLoaded1473(M,false);return;}M.state=-1;walk3dPhotoRedraw1359();M.err=khErr1465=String(e&&e.message||e);console.warn("[kiha1465]",M.key,khErr1465);if(phone1409)showSkySearchPopup((KH_NAME1467[M.key]||M.key)+"のリアルな列車を出せません："+M.err+"<br>今までの列車で表示します");}
   })();
 }
 /* この列車を新しい模型で描くか（使えるのに読んでいなければ読み始める） */
@@ -68738,8 +68949,10 @@ function walk3dKmzKey1335(){
   const parts=[];
   for(const slot of kmzSlots){
     if(!slot||!slot.model)continue;
-    if(khUse1465(slot)){parts.push("kh");continue;}   /* 【v1465】走っても作り直さない */
+    if(khUse1465(slot)){parts.push("kh");continue;}
+    if(khWait1471(slot)){parts.push("khw");continue;}   /* 【v1471】 */   /* 【v1465】走っても作り直さない */
     let cfg=null;try{cfg=kmzSlotSettings(slot);}catch(e){cfg=null;}
+    if(cfg&&slot.visible&&kmzAwayPlay1472(slot,cfg)){parts.push("away");continue;}   /* 【v1472】 */
     parts.push([slot.id,slot.visible?1:0,walk3dId1334(slot.model),slot.model.triangles?slot.model.triangles.length:0,slot.model.lines?slot.model.lines.length:0,slot.glow?1:0,slot.silhouette?1:0,
       cfg?[cfg.lat,cfg.lon,cfg.altitude,cfg.heading,cfg.scale,cfg.opacity].map(v=>Number.isFinite(v)?v.toFixed(6):"x").join(","):"x"].join(":"));
   }
@@ -68868,13 +69081,14 @@ function walk3dKmzBuild1335(lat0,lon0,mLat,mLon){
       railSimSyncSlot(slot);
       if(slot&&!slot.flowerField&&slot.visible&&slot.model&&slot.model.lines){walk3dLineModel1338(out,slot,s,lat0,lon0,mLat,mLon);continue;}
       if(!slot||slot.flowerField||!slot.visible||!slot.model||slot.model.lines||!Array.isArray(slot.model.triangles))continue;
-      if(khUse1465(slot))continue;   /* 【v1465】 */
+      if(khUse1465(slot)||khWait1471(slot))continue;   /* 【v1465】【v1471】 */
       const cfg=kmzSlotSettings(slot);
       if(isTreeSpec1306(slot.object)&&Number.isFinite(cfg.lat)&&Number.isFinite(cfg.lon))cfg.altitude=gradeTerrainHeight1302(cfg.lat,cfg.lon,cfg.altitude);
       if(!Number.isFinite(cfg.lat)||!Number.isFinite(cfg.lon))continue;
       const base=terrainDistanceAndBearing(s.lat,s.lon,cfg.lat,cfg.lon);
       const isTown=townSpecOf(slot.town)!==null;
       if(!Number.isFinite(base.distanceKm)||(!isTown&&base.distanceKm<.003)||base.distanceKm>120)continue;
+      if(!isTown&&kmzAwayPlay1472(slot,cfg))continue;   /* 【v1472】 */
       const opacity=clamp(Number.isFinite(cfg.opacity)?cfg.opacity:1,0,1);
       if(!(opacity>0))continue;
       let plane=0;
@@ -69806,7 +70020,7 @@ let replay3dCall1381=false,replayScene1381=null;
 const REPLAY3D_REBUILD_M1381=600,REPLAY3D_MAX_TRAVEL1381=40000,REPLAY3D_GRID_KM1381=3;
 /* 再生中で、直前のコマが3Dで描けている */
 function replay3dActive1381(){
-  try{return !!(replay3dOn1381&&walk3dOn1334&&driveLogReplayState1223?.playing&&walk3dState1334().last3d);}catch(e){return false;}
+  try{if(chase3dActive1472())return true;return !!(replay3dOn1381&&walk3dOn1334&&driveLogReplayState1223?.playing&&walk3dState1334().last3d);}catch(e){return false;}
 }
 /* 再生中・前進中の網の作り直しを細切れにする（1回で作ると引っかかる） */
 (()=>{   /* 【v1411】指が触れているか、最後に触ったのはいつ・どこか */
@@ -69899,7 +70113,7 @@ function replay3dAhead1381(replay){
     a.grid=true;a.gridRuns++;const token=++realTerrainState.requestToken,key=`${lat.toFixed(4)},${lon.toFixed(4)}`;
     buildRealTerrainProfile(lat,lon,token).then(result=>{
       a.grid=false;a.gridRetry=performance.now()+(result?0:5000);
-      if(!result||token!==realTerrainState.requestToken||(replay.drive1455?!aheadMoving1455():driveLogReplayState1223!==replay||!replay3dActive1381()))return;
+      if(!result||token!==realTerrainState.requestToken||(replay.chase1472?!chase3dActive1472():replay.drive1455?!aheadMoving1455():driveLogReplayState1223!==replay||!replay3dActive1381()))return;
       dropStaleWaterState(lat,lon);applyCachedWaterRings(result);
       Object.assign(realTerrainState,{key,failedKey:'',...result});
       terrainMotionInvalidate1224();terrainMotionPrepare1224();applyDroneAltitudeHold();
@@ -70106,7 +70320,7 @@ function fishDraw1439(near,o,s=state){
     }
     keep("color",null);
     {const q=scale/Math.SQRT2;if(q<Math.hypot(W,H)/2){const x=photoCtx;x.save();x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.filter="none";x.globalCompositeOperation="source-over";x.beginPath();x.rect(0,0,W,H);x.arc(W/2,H/2,q,0,Math.PI*2);x.fillStyle="#000";x.fill("evenodd");x.restore();}}   /* 円周魚眼の円の外は黒（止めた絵と同じ） */
-    st.frames++;st.usedSinceStop=true;st.last3d=true;st.lastReason="";st.lastMs=performance.now()-t0;
+    picDone1471(photoCtx);st.frames++;st.usedSinceStop=true;st.last3d=true;st.lastReason="";st.lastMs=performance.now()-t0;
     const now=performance.now();if(now-st.infoAt>150){st.infoAt=now;try{drawCompassStrip(compassCtx,state);updateSimInfoPanel();}catch(e){}}
     return true;
   }catch(e){
@@ -70386,7 +70600,7 @@ function walk3dDrawCore1340(near,o){
       fc.grab("color",common);
       if(near&&photoDrawn1361){plain();gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.depthMask(false);walk3dPhotoDraw1358(gl,g,mesh,common,dayF);photoWaterDraw1382(gl,g,mesh,dayF);plain();gl.bindVertexArray(null);fc.grab("photo",common);}
       if(near){plain();khTry1465(()=>khNear1465(gl,g,mesh,common,dayF,near.full,bdraw,fc.grab,W,H));plain();}   /* 【v1465】 */
-      if(near&&typeof sunsetModeOn!=="undefined"&&sunsetModeOn&&sunsetModeWeight(state)>0)for(const [m,k] of [[1,"terrainMask1379"],[2,"waterMask1379"]]){
+      if(near&&(typeof sunsetModeOn!=="undefined"&&sunsetModeOn&&sunsetModeWeight(state)>0||meteorNeed1471()))for(const [m,k] of [[1,"terrainMask1379"],[2,"waterMask1379"]]){
         plain();gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);gl.useProgram(g.terrain.p);gl.uniform1f(L.uFjMask,m);drawTerrain();
         if(photoDrawn1361)try{if(m===2){gl.enable(gl.BLEND);gl.blendFunc(gl.ZERO,gl.ZERO);}photoLampsOff1425=m===2;walk3dPhotoDraw1358(gl,g,mesh,common,dayF);gl.disable(gl.BLEND);photoWaterDraw1382(gl,g,mesh,dayF);}finally{photoLampsOff1425=false;plain();}
         gl.useProgram(g.terrain.p);gl.uniform1f(L.uFjMask,0);gl.bindVertexArray(null);fc.grab(k,common);
@@ -70399,7 +70613,7 @@ function walk3dDrawCore1340(near,o){
       st.nearPhotoMask1361=null;
       let out=g.canvas;
       st.maskOk1379=false;
-      const needMask1379=near.full&&typeof sunsetModeOn!=="undefined"&&sunsetModeOn&&sunsetModeWeight(state)>0;
+      const needMask1379=near.full&&(typeof sunsetModeOn!=="undefined"&&sunsetModeOn&&sunsetModeWeight(state)>0||meteorNeed1471());
       /* 【v1361】写真の模型を描いたコマは、絵を写し取ってから、同じ奥行きのまま模型だけを透明の上に描き直して「模型が見えている画素」を作る */
       if(photoDrawn1361){
         try{
@@ -70451,7 +70665,7 @@ function walk3dDrawCore1340(near,o){
       photo:()=>{walk3dPhotoDraw1358(gl,g,mesh,common,dayF);},water:()=>{photoWaterDraw1382(gl,g,mesh,dayF);},bridge:()=>bdraw(false),
       kmz:()=>{const k=mesh.kmz;if(k&&k.opaque){gl.useProgram(g.kmz.p);common(g.kmz.L);gl.uniform3fv(g.kmz.L.uFwd,F);gl.uniform1f(g.kmz.L.uMode,0);gl.uniform1f(g.kmz.L.uMirror,0);gl.bindVertexArray(k.opaque.vao);gl.drawArrays(gl.TRIANGLES,0,k.opaque.count);}khTry1465(()=>khDraw1465(gl,g,mesh,common,dayF,{solid:true}));}}});}catch(e){hb1402.err="型: "+String(e&&e.message||e);hb1402.depthOk=false;try{gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.colorMask(true,true,true,true);}catch(_){}}}   /* 【v1402】 */
     st.drawing=false;if(hb1402.show)hbAfterCore1402();
-    st.frames++;st.usedSinceStop=true;st.last3d=true;st.lastReason="";st.lastMs=performance.now()-t0;
+    picDone1471(photoCtx);st.frames++;st.usedSinceStop=true;st.last3d=true;st.lastReason="";st.lastMs=performance.now()-t0;
     const now=performance.now();
     if(now-st.infoAt>150){st.infoAt=now;try{drawCompassStrip(compassCtx,state);updateSimInfoPanel();}catch(e){}}
     return true;
@@ -71622,7 +71836,7 @@ function walk3dFullOk1353(){
     const m=walk3dState1334().mesh;if(!m||!m.rayVao)return false;
     /* 今の場面で作り直した網だけ。古い網（例：上昇前の地面の高さで作った地形の列）は手前の列が今の目から見ると
        空に大きな板のように出ることがあった。作り直しが済むと walk3dNearKick1340 で描き直される。 */
-    if(m.key!==walk3dKey1334())return false;
+    if(m.key!==walk3dKey1334()&&!(lean1471.on&&meshHere1471(m)))return false;   /* 【v1471】写真や水域の版だけが古いときは使う */
     return true;
   }catch(e){return false;}
 }
@@ -73153,8 +73367,8 @@ function applyCanvasSize(){
   // 高精細モードでは描画バッファだけを大きくする（見た目の大きさは aspect-ratio で決まる）。
   targetW=Math.round(targetW*renderSupersample);
   targetH=Math.round(targetH*renderSupersample);
-  if(el.photoCanvas.width!==targetW) el.photoCanvas.width=targetW;
-  if(el.photoCanvas.height!==targetH) el.photoCanvas.height=targetH;
+  if(el.photoCanvas.width!==targetW){lean1471.fresh="";el.photoCanvas.width=targetW;}
+  if(el.photoCanvas.height!==targetH){lean1471.fresh="";el.photoCanvas.height=targetH;}
   el.photoCanvas.style.aspectRatio=targetAspect;
   if(el.photoCanvasWrap.classList.contains("portrait")!==isPortrait){markStickOverlapDirty();setTimeout(camRecSync1387,0);}
   el.photoCanvasWrap.classList.toggle("portrait",isPortrait);
@@ -73786,6 +74000,7 @@ function meteorDownwardTangent(start,arcRad,frame){
 
 function createMeteor(radiant,startDelayMs=0,options={}){
   const canvas=el.meteorCanvas;if(!canvas||canvas.width<=0||canvas.height<=0)return null;
+  meteorPre1471();   /* 【v1471】 */
   const s=meteorPhotoView||state,frame=meteorViewFrame(s,canvas.width,canvas.height);
   if(!frame||meteorStates.length>=METEOR_MAX_ACTIVE)return null;
   const fireball=!!options.fireball,isLong=fireball||Math.random()<.12;
@@ -73884,7 +74099,7 @@ function paintMeteorOverlay(now){
     }
   }
   ctx.restore();
-  const mask=drawPhoto._waterSurfaceMaskCanvas;
+  const mask=meteorMask1471();   /* 【v1471】 */
   if(waterReflectionEnabled&&meteorReflectionWaterPath&&mask&&mask.width===W&&mask.height===H&&active.length){
     const buffer=paintMeteorOverlay._reflectionCanvas||(paintMeteorOverlay._reflectionCanvas=document.createElement("canvas"));
     if(buffer.width!==W||buffer.height!==H){buffer.width=W;buffer.height=H;}
@@ -77173,10 +77388,10 @@ function trainPickerPaint1264(force=false){
   document.getElementById('trainPicker1264').classList.toggle('train-picker-small1264',(el.homeScreenPanel1250?.clientHeight||600)<520);
   if(s.step===1){
     const host=document.getElementById('trainPickerCarousel1264'),key=host.clientWidth+'x'+host.clientHeight;
-    if(force||s.drawKey!==key){s.buttons.forEach((button,index)=>trainPickerDraw1264(button.querySelector('canvas'),{body:trainPickerBodies1264[index].body,cars:1,yaw:.62}));s.drawKey=key;}
+    if(force||s.drawKey!==key){s.buttons.forEach((button,index)=>pickDraw1473(button.querySelector('canvas'),index,{list:true,cars:1})||trainPickerDraw1264(button.querySelector('canvas'),{body:trainPickerBodies1264[index].body,cars:1,yaw:.62}));s.drawKey=key;}
     trainPickerCarouselPaint1264();
   }else{
-    const preview=trainPickerDraw1264(document.getElementById('trainPickerFormationCanvas1264'),{body:trainPickerBodies1264[s.index].body,cars:s.cars,yaw:s.yaw,zoom:s.previewZoom||1});
+    const preview=pickDraw1473(document.getElementById('trainPickerFormationCanvas1264'),s.index,{cars:s.cars,yaw:s.yaw,zoom:s.previewZoom||1})||trainPickerDraw1264(document.getElementById('trainPickerFormationCanvas1264'),{body:trainPickerBodies1264[s.index].body,cars:s.cars,yaw:s.yaw,zoom:s.previewZoom||1});
     if(preview){s.previewZoomMax=preview.maxZoom;s.previewZoom=preview.zoom;trainPickerZoomSync1267();}
   }
 }
@@ -77192,7 +77407,7 @@ function trainPickerFrame1264(now){
   if(s.step===2&&s.rotate&&!trainPickerReduced1264()){
     const elapsed=s.lastFrame?Math.min(100,Math.max(0,now-s.lastFrame)):0;
     s.yaw+=elapsed*Math.PI*2/20000;
-    if(!s.lastDraw||now-s.lastDraw>=50){trainPickerPaint1264();s.lastDraw=now;}
+    if(!s.lastDraw||now-s.lastDraw>=(pickReal1473()?(phone1409?30:14):50)){trainPickerPaint1264();s.lastDraw=now;}
     active=true;
   }
   s.lastFrame=now;
@@ -77211,11 +77426,12 @@ function trainPickerSelect1264(index,direction=0){
   if(direction<0&&delta<.001)delta+=Math.PI*2;
   s.buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===s.index)));
   document.getElementById('trainPickerName1264').textContent=trainPickerBodies1264[s.index].name.replace(' ','\n');
+  pickKick1473();
   if(trainPickerReduced1264()){s.angle+=delta;s.turn=null;trainPickerCarouselPaint1264();}
   else if(Math.abs(delta)>.001){s.turn={from:s.angle,to:s.angle+delta,at:performance.now()};trainPickerAnimate1264();}
 }
 function trainPickerStep1264(step){
-  trainPickerZoomReset1267(true);
+  trainPickerZoomReset1267(true);pickReset1473();pickKick1473();
   const s=trainPickerState1264;s.step=step===2?2:1;s.turn=null;s.yaw=.62;s.lastDraw=0;
   document.getElementById('trainPickerSelect1264').hidden=s.step!==1;
   document.getElementById('trainPickerFormation1264').hidden=s.step!==2;
@@ -77237,8 +77453,8 @@ function trainPickerCount1264(value){
   if(s.open&&s.step===2)trainPickerPaint1264(true);
 }
 function trainPickerClose1264(showMain=true){
-  trainPickerZoomReset1267(true);
-  const s=trainPickerState1264;s.open=false;s.turn=null;s.context=null;
+  trainPickerZoomReset1267(true);pickBig1473(false);
+  const s=trainPickerState1264;s.open=false;s.turn=null;s.context=null;pickFree1473();pickIdle1473();
   if(s.raf)cancelAnimationFrame(s.raf);s.raf=0;
   const panel=document.getElementById('trainPicker1264');if(panel)panel.hidden=true;
   if(showMain){const main=document.getElementById('homeRailMain1255');if(main)main.hidden=false;}
@@ -77366,17 +77582,189 @@ function initTrainPickerZoom1267(){
   }
   canvas.addEventListener('wheel',event=>{
     if(!trainPickerZoomActive1267()||!Number.isFinite(event.deltaY)||event.deltaY===0)return;
-    prevent(event);trainPickerZoomSet1267((trainPickerState1264.previewZoom||1)+(event.deltaY<0?.03:-.03));
+    prevent(event);if(pickReal1473()){const r=canvas.getBoundingClientRect();pickZoom1473(Math.exp(-clamp(event.deltaY*(event.deltaMode?30:1),-120,120)*.0016),event.clientX-r.left-r.width/2,event.clientY-r.top-r.height/2);return;}trainPickerZoomSet1267((trainPickerState1264.previewZoom||1)+(event.deltaY<0?.03:-.03));
   },{passive:false});
-  document.getElementById('trainPickerZoomMinus1267').addEventListener('click',()=>{trainPickerZoomReset1267();trainPickerZoomSet1267((trainPickerState1264.previewZoom||1)-.06);});
-  document.getElementById('trainPickerZoomPlus1267').addEventListener('click',()=>{trainPickerZoomReset1267();trainPickerZoomSet1267((trainPickerState1264.previewZoom||1)+.06);});
-  document.getElementById('trainPickerZoomReset1267').addEventListener('click',()=>{trainPickerZoomReset1267();trainPickerZoomSet1267(1);});
+  document.getElementById('trainPickerZoomMinus1267').addEventListener('click',()=>{trainPickerZoomReset1267();if(pickReal1473())return pickZoom1473(1/1.35);trainPickerZoomSet1267((trainPickerState1264.previewZoom||1)-.06);});
+  document.getElementById('trainPickerZoomPlus1267').addEventListener('click',()=>{trainPickerZoomReset1267();if(pickReal1473())return pickZoom1473(1.35);trainPickerZoomSet1267((trainPickerState1264.previewZoom||1)+.06);});
+  document.getElementById('trainPickerZoomReset1267').addEventListener('click',()=>{trainPickerZoomReset1267();pickReset1473();trainPickerZoomSet1267(1);if(pickReal1473())trainPickerPaint1264(true);});
   window.addEventListener('blur',event=>{if(event.target===window)trainPickerZoomReset1267();});
   window.addEventListener('pagehide',()=>trainPickerZoomReset1267());
   document.addEventListener('visibilitychange',()=>{if(document.hidden)trainPickerZoomReset1267();});
   if(typeof MutationObserver==='function')new MutationObserver(()=>{if(!trainPickerZoomActive1267())trainPickerZoomReset1267();}).observe(document.getElementById('trainPicker1264'),{attributes:true,attributeFilter:['hidden']});
 }
 initTrainPickerZoom1267();
+
+/* 【v1473】列車を選ぶ画面をリアルな模型で。鑑賞用に、自由に回す・拡大する・大きく見る。
+   本体とは別の小さなGPUの板に、本体と同じシェーダー（khProg1465）で描いて2Dの板へ写す。
+   一覧（①）は1車種ずつ読んで絵を1枚だけ残し、模型はすぐ手放す。模型が無い・スマホでリアルOFFのときは今までの車体のまま。 */
+const pick1473={gl:null,g:null,off:false,snap:new Map(),err:"",el:.24,at:[0,0,0],big:null,n:0,ms:0};
+function pickOn1473(){return khOn1465&&!pick1473.off&&(!phone1409||khPhone1467);}
+function pickTrain1473(i,cars){return {train:{body:trainPickerBodies1264[i].body,cars,run:null}};}
+function pickKeep1473(){   /* 手放さない模型：置いてある列車と、いま選んでいる列車 */
+  const on=new Set();for(const q of kmzSlots)if(q&&q.train)for(const m of khSet1469(q))on.add(m);
+  const s=trainPickerState1264;if(s.open)for(const m of khSet1469(pickTrain1473(s.index,s.step===2?s.cars:1)))on.add(m);return on;
+}
+function pickFree1473(){
+  const on=pickKeep1473();
+  for(const M of Object.values(KH_MODELS1466))if(M.pick1473&&M.state===2&&!on.has(M)){pickDrop1473(M);M.state=0;M.pick1473=false;if(M.dec&&M.dec.img&&M.dec.img.close)M.dec.img.close();M.dec=null;khFree1467(M);}
+}
+function pickDrop1473(M){const g=pick1473.g,q=g&&g.kh1466&&g.kh1466[M.key];if(!q)return;const gl=pick1473.gl;gl.deleteTexture(q.t);gl.deleteBuffer(q.b0);gl.deleteBuffer(q.b1);gl.deleteVertexArray(q.vao);delete g.kh1466[M.key];}
+function pickLoad1473(M){if(M.state===0&&!M.none1473){M.pick1473=true;khLoad1465(M);}return M.state===2;}
+/* 読み込みが済んだ・だめだった（khLoad1465 から呼ぶ） */
+function pickLoaded1473(M,ok){
+  if(!ok&&M.pick1473){M.none1473=true;M.pick1473=false;}
+  if(trainPickerState1264.open)setTimeout(pickPump1473,0);else pickFree1473();
+}
+/* 選んでいる列車を先に、残りを1車種ずつ読んで一覧の絵を作る */
+function pickPump1473(){
+  const s=trainPickerState1264;if(!s.open||!pickOn1473())return;
+  const n=trainPickerBodies1264.length,set=khSet1469(pickTrain1473(s.index,s.step===2?s.cars:1));
+  if(s.step===2){if(set.every(pickLoad1473)){pickFree1473();trainPickerPaint1264(true);}return;}
+  for(let k=0;k<n;k++){
+    const i=(s.index+(k%2?(k+1)/2:-k/2)+n)%n,q=khSet1469(pickTrain1473(i,1));if(pick1473.snap.has(i)&&k||q.some(m=>m.none1473))continue;
+    if(!q.every(pickLoad1473))return;
+    if(!pick1473.snap.has(i)){
+      const c=document.createElement("canvas");c.width=phone1409?560:840;c.height=Math.round(c.width/2.052);
+      if(!pickRender1473(c,i,1,{yaw:.62,el:.3,at:[0,0,0],zoom:1,pad:.03,still:true})){pick1473.off=true;return;}
+      pick1473.snap.set(i,c);s.drawKey="";trainPickerPaint1264(true);
+    }
+    if(k){pickFree1473();return void setTimeout(pickPump1473,30);}
+  }
+  pickFree1473();
+}
+function pickGl1473(){
+  const p=pick1473;if(p.gl&&!p.gl.isContextLost())return p.g;
+  p.gl=p.g=null;const canvas=document.createElement("canvas"),gl=canvas.getContext("webgl2",{alpha:true,antialias:true,depth:true,stencil:false,premultipliedAlpha:true,preserveDrawingBuffer:false});if(!gl)return null;
+  const program=(vs,fs)=>{
+    const q=gl.createProgram();for(const [t,x] of [[gl.VERTEX_SHADER,vs],[gl.FRAGMENT_SHADER,fs]]){const h=gl.createShader(t);gl.shaderSource(h,x);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(h));gl.attachShader(q,h);}
+    gl.linkProgram(q);if(!gl.getProgramParameter(q,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(q));
+    const L={};for(let i=0,n=gl.getProgramParameter(q,gl.ACTIVE_UNIFORMS);i<n;i++){const u=gl.getActiveUniform(q,i);L[u.name]=gl.getUniformLocation(q,u.name);}return {p:q,L};
+  };
+  const COMMON="uniform vec3 uEye;uniform mat4 uVP;uniform float uFar;vec3 post(vec3 c){return pow(clamp(c*1.10,0.0,1.0),vec3(0.86));}const float REFF=7.4e6;vec3 geoRel(vec3 P){return P-uEye;}\n";
+  p.gl=gl;return p.g={gl,canvas,make1426:{program,COMMON}};
+}
+function pickBox1473(M){   /* 模型の大きさ（m） */
+  if(M.box1473)return M.box1473;
+  const d=M.dec,v=new DataView(d.vb.buffer,d.vb.byteOffset,d.nv*20),b=[1e9,-1e9,1e9,-1e9,1e9,-1e9];
+  for(let i=0;i<d.nv;i++)for(let a=0;a<3;a++){const q=v.getInt16(i*20+a*2,true)*d.unit;if(q<b[a*2])b[a*2]=q;if(q>b[a*2+1])b[a*2+1]=q;}
+  return M.box1473=b;
+}
+function pickCam1473(yaw,el){   /* 目の向き（F）・右（R）・上（U）。yaw=0 で先頭の正面 */
+  const s=Math.sin(yaw),c=Math.cos(yaw),ce=Math.cos(el),se=Math.sin(el);
+  return {F:[s*ce,-c*ce,-se],R:[-c,-s,0],U:[s*se,-c*se,ce]};
+}
+/* 列車を canvas に描く。v={yaw,el,at:[列車の中心から],zoom,pad,floor} */
+function pickRender1473(out,index,cars,v){
+  const p=pick1473,t0=performance.now(),slot=pickTrain1473(index,cars),set=khSet1469(slot);if(!set.length||!set.every(m=>m.state===2&&m.dec))return null;
+  const keepGl=khGl1467;
+  try{
+    const g=pickGl1473();if(!g){p.off=true;return null;}const gl=g.gl,w=out.width,h=out.height,mm=(slot.model=p.model&&p.model.k===index+"/"+cars?p.model.m:buildTrainModel({body:slot.train.body,cars,path:[],reverse:false,name:""},0));
+    p.model={k:index+"/"+cars,m:mm};const ps=mm.trainPoses,n=ps.length,M0=set[0];
+    for(const M of Object.values(KH_MODELS1466))if(!set.includes(M))pickDrop1473(M);
+    for(const M of set)khProg1465(gl,g,M);
+    const list=ps.map((c,i)=>{const V=khCar1469(M0,i,n,true,null);return {V,y:c.y+((n-1)/2-i)*V.M.pd,box:pickBox1473(V.M),front:i===n-1,rear:i===0};});
+    let y0=1e9,y1=-1e9,wd=0,hi=0;for(const c of list){const b=c.box,a=c.V.flip>0?[b[2],b[3]]:[-b[3],-b[2]];y0=Math.min(y0,c.y+a[0]);y1=Math.max(y1,c.y+a[1]);wd=Math.max(wd,-b[0],b[1]);hi=Math.max(hi,b[5]);}
+    const cy=(y0+y1)/2,half=(y1-y0)/2,cz=hi/2,D=2.6*half+12;
+    /* どの向きに回してもはみ出さない大きさ（回転で大きさが脈打たない） */
+    const fk=[w,h,index,cars,v.el.toFixed(3),v.pad].join();if(!p.fit||p.fit.k!==fk){
+      let mx=0,my=0;for(let a=0;a<(v.still?1:48);a++){const C=pickCam1473(v.still?v.yaw:a*Math.PI/24,v.el);for(const x of [-wd,wd])for(const y of [-half,half])for(const z of [-cz,cz]){const d=D+C.F[0]*x+C.F[1]*y+C.F[2]*z;mx=Math.max(mx,Math.abs(C.R[0]*x+C.R[1]*y)/d);my=Math.max(my,Math.abs(C.U[0]*x+C.U[1]*y+C.U[2]*z)/d);}}
+      p.fit={k:fk,f:Math.min(w*(.5-v.pad)/mx,h*(.5-v.pad)/my)};
+    }
+    const maxZoom=Math.max(6,2.6*h*D/(hi*p.fit.f)),zoom=Math.max(1,Math.min(maxZoom,v.zoom||1)),f=p.fit.f*zoom,C=pickCam1473(v.yaw,v.el),free=1-1/zoom;
+    v.at[0]=clamp(v.at[0],-wd*free,wd*free);v.at[1]=clamp(v.at[1],-half*free,half*free);v.at[2]=clamp(v.at[2],-cz*free,cz*free);
+    const T=[v.at[0],cy+v.at[1],cz+v.at[2]],eye=T.map((q,a)=>q-C.F[a]*D),sx=2*f/w,sy=2*f/h,nr=.3,fr=2000,K=(fr+nr)/(fr-nr),Kb=-2*fr*nr/(fr-nr),R=C.R,U=C.U,F=C.F;
+    if(g.canvas.width!==w)g.canvas.width=w;if(g.canvas.height!==h)g.canvas.height=h;
+    const P=g.kh1465,L=P.L,sk=skyPalette(38),s0=v.yaw+.75,sun=[-Math.sin(s0)*.70,Math.cos(s0)*.70,.714];
+    gl.viewport(0,0,w,h);gl.colorMask(true,true,true,true);gl.depthMask(true);gl.clearColor(0,0,0,0);gl.clearDepth(1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(P.p);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.disable(gl.CULL_FACE);gl.disable(gl.BLEND);
+    gl.uniform3f(L.uEye,eye[0],eye[1],eye[2]);gl.uniform1f(L.uFar,fr);
+    gl.uniformMatrix4fv(L.uVP,false,new Float32Array([R[0]*sx,U[0]*sy,F[0]*K,F[0],R[1]*sx,U[1]*sy,F[1]*K,F[1],R[2]*sx,U[2]*sy,F[2]*K,F[2],0,0,Kb,0]));
+    gl.uniform1f(L.uDay,1);gl.uniform1f(L.uMirror,0);gl.uniform1f(L.uWz,0);gl.uniform1i(L.uTex,12);gl.uniform3f(L.uHaze,.8,.85,.9);gl.uniform1f(L.uHazeK,0);gl.uniform1f(L.uNight,1);
+    gl.uniform4f(L.uSun,sun[0],sun[1],sun[2],1);gl.uniform3f(L.uSunC,1,.95,.86);gl.uniform3f(L.uSunK,sun[0],sun[1],sun[2]);gl.uniform4f(L.uFlat,0,0,0,0);
+    gl.uniform3f(L.uSkyZ,sk.z[0]/255,sk.z[1]/255,sk.z[2]/255);gl.uniform3f(L.uSkyH,sk.h[0]/255,sk.h[1]/255,sk.h[2]/255);
+    gl.activeTexture(gl.TEXTURE12);
+    const put=c=>{const M=c.V.M,q=g.kh1466[M.key],k=c.V.flip;gl.bindVertexArray(q.vao);gl.bindTexture(gl.TEXTURE_2D,q.t);gl.uniform1f(L.uUnit,M.dec.unit);gl.uniform3f(L.uBg,M.bc,M.bw,M.wr);
+      gl.uniform3f(L.uKo,0,c.y,0);gl.uniformMatrix3fv(L.uKr,false,[k,0,0,0,k,0,0,0,1]);gl.uniform1f(L.uSc,1);gl.uniform1f(L.uIn,.35);gl.uniform1f(L.uRoll,0);gl.uniform1f(L.uAlt,c.V.alt);
+      const hp=c.front?1:0,tm=c.rear?1:0;gl.uniform2f(L.uHeadE,k>0?hp:0,k>0?0:hp);gl.uniform2f(L.uTailE,k>0?0:tm,k>0?tm:0);return M.dec;};
+    list.sort((a,b)=>Math.abs(b.y-eye[1])-Math.abs(a.y-eye[1]));
+    for(const c of list){const d=put(c);gl.drawElements(gl.TRIANGLES,d.nOp,gl.UNSIGNED_SHORT,0);}
+    gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+    for(const c of list){const d=put(c);gl.drawElements(gl.TRIANGLES,d.ni-d.nOp,gl.UNSIGNED_SHORT,d.nOp*2);}
+    gl.depthMask(true);gl.disable(gl.BLEND);gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);
+    const x=out.getContext("2d",{alpha:true});x.setTransform(1,0,0,1,0,0);x.globalAlpha=1;x.clearRect(0,0,w,h);
+    if(v.floor)pickFloor1473(x,q=>{const a=[q[0]-eye[0],q[1]-eye[1],q[2]-eye[2]],d=F[0]*a[0]+F[1]*a[1]+F[2]*a[2];return d<1?null:[w/2+f*(R[0]*a[0]+R[1]*a[1])/d,h/2-f*(U[0]*a[0]+U[1]*a[1]+U[2]*a[2])/d];},y0,y1,wd);
+    x.drawImage(g.canvas,0,0);p.n++;p.ms=performance.now()-t0;
+    return {zoom,maxZoom,f,D,C};
+  }catch(e){p.err=String(e&&e.message||e);p.off=true;console.warn("[pick1473]",e);return null;}
+  finally{khGl1467=keepGl;}
+}
+/* 展示用の線路。端へ行くほど薄く。車体の影は少しずつ重ねて柔らかく */
+function pickFloor1473(x,at,y0,y1,wd){
+  const poly=(q,c)=>{const a=q.map(at);if(a.some(k=>!k))return;x.fillStyle=c;x.beginPath();a.forEach((k,i)=>i?x.lineTo(k[0],k[1]):x.moveTo(k[0],k[1]));x.closePath();x.fill();};
+  const e=5,a=y0-e,b=y1+e,fade=y=>clamp(Math.min(y-a,b-y)/e,0,1),z=-.17;
+  for(let y=a;y<b;y+=.6){const k=fade(y+.3);if(k<=0)continue;const m=.72+.28*k;
+    poly([[-1.7*m,y-.01,z-.08],[1.7*m,y-.01,z-.08],[1.7*m,y+.61,z-.08],[-1.7*m,y+.61,z-.08]],`rgba(86,98,116,${(.42*k).toFixed(3)})`);
+    poly([[-1,y+.18,z],[1,y+.18,z],[1,y+.42,z],[-1,y+.42,z]],`rgba(150,156,162,${(.75*k).toFixed(3)})`);}
+  for(let i=0;i<6;i++){const s=.5-.16*i;poly([[-wd-s,y0-s,z],[wd+s,y0-s,z],[wd+s,y1+s,z],[-wd-s,y1+s,z]],"rgba(4,9,20,.2)");}
+  for(let y=a;y<b;y+=1){const k=fade(y+.5);for(const r of [-.5665,.5665]){poly([[r-.05,y,z],[r+.05,y,z],[r+.05,y+1.02,z],[r-.05,y+1.02,z]],`rgba(70,58,52,${k.toFixed(3)})`);poly([[r-.033,y,0],[r+.033,y,0],[r+.033,y+1.02,0],[r-.033,y+1.02,0]],`rgba(196,204,212,${k.toFixed(3)})`);}}
+}
+/* 画面の1枚：①は作ってある絵、②はその場で描く。使えなければ null（今までの車体で描く） */
+function pickDraw1473(canvas,index,o){
+  if(!canvas||!pickOn1473())return null;const s=trainPickerState1264,q=khSet1469(pickTrain1473(index,o.cars));if(!q.length||q.some(m=>m.none1473||m.state===-1))return null;
+  const r=canvas.getBoundingClientRect(),k=Math.max(1,Math.min(2,Number(devicePixelRatio)||1)),wide=o.list?canvas.clientWidth:r.width,high=o.list?canvas.clientHeight:r.height,w=Math.max(1,Math.round((wide||240)*k)),h=Math.max(1,Math.round((high||180)*k));
+  if(o.list){
+    const c=pick1473.snap.get(index);if(!c){pickKick1473();return null;}
+    if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;const x=canvas.getContext("2d");x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,w,h);x.imageSmoothingEnabled=true;x.imageSmoothingQuality="high";
+    const a=Math.min(w/c.width,h/c.height);x.drawImage(c,(w-c.width*a)/2,(h-c.height*a)/2,c.width*a,c.height*a);return {zoom:1,maxZoom:1};
+  }
+  if(!q.every(m=>m.state===2)){pickKick1473();if(pick1473.snap.has(index)){const x=canvas.getContext("2d");if(pick1473.shown!==index){x.setTransform(1,0,0,1,0,0);x.clearRect(0,0,canvas.width,canvas.height);}return pick1473.last||{zoom:1,maxZoom:1.18};}return null;}
+  if(canvas.width!==w)canvas.width=w;if(canvas.height!==h)canvas.height=h;
+  const e=pickRender1473(canvas,index,o.cars,{yaw:o.yaw,el:pick1473.el,at:pick1473.at,zoom:o.zoom,pad:.035,floor:true});if(e){pick1473.last=e;pick1473.shown=index;pick1473.px=k;}return e;
+}
+/* 閉じたら、GPUの板も小さくして模型を手放す */
+function pickIdle1473(){const p=pick1473;p.shown=p.last=p.model=null;if(!p.g)return;for(const M of Object.values(KH_MODELS1466))pickDrop1473(M);p.g.canvas.width=p.g.canvas.height=4;}
+function pickKick1473(){if(pick1473.t)return;pick1473.t=setTimeout(()=>{pick1473.t=0;pickPump1473();},0);}
+function pickReal1473(){return trainPickerState1264.step===2&&pickOn1473()&&pick1473.shown===trainPickerState1264.index&&!!pick1473.last;}
+/* 画面上の px だけ、見る所を動かす */
+function pickPan1473(dx,dy){const l=pick1473.last;if(!l)return;const m=pick1473.px*l.D/l.f,a=pick1473.at;for(let i=0;i<3;i++)a[i]+=(-l.C.R[i]*dx+l.C.U[i]*dy)*m;}
+/* 拡大。x,y＝中心にする所（画面の中心からの px） */
+function pickZoom1473(k,x,y){
+  const s=trainPickerState1264,a=s.previewZoom||1,b=Math.max(1,Math.min(s.previewZoomMax||1,a*k));if(Math.abs(a-b)<1e-5)return;
+  if(x||y)pickPan1473(-x*(1-a/b),-y*(1-a/b));trainPickerZoomSet1267(b);
+}
+function pickReset1473(){pick1473.at=[0,0,0];pick1473.el=.24;}
+function pickBig1473(on){
+  const p=pick1473,box=document.getElementById("trainPickerFormation1264"),cv=document.getElementById("trainPickerFormationCanvas1264"),zoom=box.querySelector(".train-picker-zoom1267")||p.zoomRow,rot=document.getElementById("trainPickerRotate1264"),btn=document.getElementById("trainPickerBig1473");
+  p.zoomRow=zoom;if(!!p.big===!!on)return;
+  if(on){
+    const d=p.big=document.createElement("div");d.id="pickBig1473";d.setAttribute("role","dialog");d.setAttribute("aria-label","列車を大きく見る");
+    for(const t of ["click","pointerdown","pointerup","mousedown","mouseup","touchstart","touchend","wheel","keydown"])d.addEventListener(t,e=>e.stopPropagation());
+    const bar=document.createElement("div");bar.className="pick-bar1473";(document.fullscreenElement||document.body).appendChild(d);d.append(cv,bar);bar.append(zoom,rot,btn);
+  }else{const bar=document.getElementById("pickRow1473");bar.append(rot,btn);bar.after(cv,zoom);p.big.remove();p.big=null;}
+  btn.textContent=on?"✕ 閉じる":"大きく見る";
+  if(trainPickerState1264.open)trainPickerPaint1264(true);
+}
+(function(){
+  const cv=document.getElementById("trainPickerFormationCanvas1264"),btn=document.getElementById("trainPickerBig1473");if(!cv||!btn)return;
+  const pts=new Map(),mid=()=>{let x=0,y=0;for(const q of pts.values()){x+=q.x;y+=q.y;}return {x:x/pts.size,y:y/pts.size,n:pts.size};};let last=null,tap=0;
+  btn.addEventListener("click",()=>pickBig1473(!pick1473.big));
+  const stop=()=>{const s=trainPickerState1264;if(s.rotate){s.rotate=false;trainPickerSyncRotate1264();}};
+  cv.addEventListener("pointerdown",e=>{if(!pickReal1473())return;pts.set(e.pointerId,{x:e.clientX,y:e.clientY,b:e.button||e.shiftKey?1:0});last=mid();try{cv.setPointerCapture(e.pointerId);}catch(_){}});
+  cv.addEventListener("pointermove",e=>{
+    const q=pts.get(e.pointerId);if(!q||!pickReal1473())return;q.x=e.clientX;q.y=e.clientY;const m=mid(),s=trainPickerState1264;
+    if(last&&last.n===m.n){const dx=m.x-last.x,dy=m.y-last.y;if(!dx&&!dy)return;stop();
+      if(m.n>1||q.b)pickPan1473(dx,dy);else{const k=.009/Math.sqrt(s.previewZoom||1);s.yaw-=dx*k;pick1473.el=clamp(pick1473.el+dy*k*.8,.02,1.35);}
+      if(!s.want1473){s.want1473=true;requestAnimationFrame(()=>{s.want1473=false;if(s.open&&s.step===2)trainPickerPaint1264(true);});}}
+    last=m;
+  });
+  const end=e=>{if(pts.delete(e.pointerId))last=pts.size?mid():null;};
+  for(const t of ["pointerup","pointercancel","lostpointercapture"])cv.addEventListener(t,end);window.addEventListener("pointerup",end);
+  cv.addEventListener("contextmenu",e=>{if(pickReal1473())e.preventDefault();});
+  document.addEventListener("keydown",e=>{if(e.key==="Escape"&&pick1473.big){e.preventDefault();e.stopImmediatePropagation();pickBig1473(false);}},true);
+  document.addEventListener("fullscreenchange",()=>{if(pick1473.big)pickBig1473(false);});
+  if(typeof ResizeObserver==="function")new ResizeObserver(()=>{if(trainPickerState1264.open&&trainPickerState1264.step===2)trainPickerPaint1264(true);}).observe(cv);
+  if(phone1409)window.addEventListener("pagehide",()=>{pick1473.snap.clear();});
+})();
 
 
 /* 【v1264】DOM・配置イベント・地図/時計を変えずに、案内帯だけ空き領域へ置く。 */
@@ -80668,6 +81056,10 @@ function installBridgeHeightTrainHooks1271(){
   };
   trainSyncRun=function(slot){
     if(!slot||!slot.train)return originalSync.apply(this,arguments);
+    if(trainRestNow1472(slot))return;   /* 【v1472】 */
+    try{return trainSyncRun1472(slot);}finally{trainRestSet1472(slot);}
+  };
+  const trainSyncRun1472=function(slot){
     const revision=typeof bridgeHeightRevision1271!=='undefined'?bridgeHeightRevision1271:0,lastRevision=bridgeHeightTrainRunRevisions1271.get(slot);
     if(lastRevision!==undefined&&lastRevision!==revision)delete slot._runOffsetM;
     bridgeHeightTrainRunRevisions1271.set(slot,revision);
