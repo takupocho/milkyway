@@ -11176,7 +11176,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1480-light";
+const APP_VERSION="1481-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",otokoyamaClean:"男山",nagoyamaClean:"名古山霊苑",umedaskyClean:"梅田スカイビル",umedaTown:"梅田の街",himejiTown:"姫路の街",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama","nagoyamaClean"],order:null,crash:null};
@@ -76361,6 +76361,12 @@ function simUiLayout1256(){
       if(after+toggleBox.height<=frame.height-6)ty=after;
       else tx=Math.min(frame.width-toggleBox.width-6,Math.max(...placed.map(box=>box.right-frame.left-(wrap.clientLeft||0)+(wrap.scrollLeft||0)))+8);
     }
+    if(mobile&&!map){   /* 【v1481】ほかのボタンや操作輪に重なる時だけ、これまでの場所に置く */
+      const spot=mapTogglePlace1481(frame,left,number('--sim-ui-map-top1256',fs?152:75),liveBottom,simUiRect1256(photoNodes[1]),toggleBox,
+        fs?undefined:Math.max(6,Math.min(frame.height-toggleBox.height-6,frame.height-bottom-toggleBox.height))),area=absolute(spot.x,spot.y);
+      const sticks=[...wrap.querySelectorAll('.drone-stick')].map(simUiRect1256).filter(Boolean);
+      if(![...placed,...sticks].some(box=>simUiOverlap1256(area,box,2))){tx=spot.x;ty=spot.y;}
+    }
     simUiPlace1256(toggle,tx,ty);placed.push(absolute(tx,ty));
   }
   const mapNode=el.osmMap||document.getElementById('osmMap'),panel=el.osmMapPanel||document.getElementById('osmMapPanel');
@@ -76379,6 +76385,7 @@ function simUiLayout1256(){
   if(stacked){
     // 通常の左列の続き。＋／−は1つの既存Leaflet操作として高さを測る。
     const visible=mapNodes.map(simUiRect1256).filter(Boolean),last=visible[visible.length-1];
+    if(last){mapColumn1481.button=last.height;mapColumn1481.zoomW=zoomBox.width;mapColumn1481.zoomH=zoomBox.height;}
     let centre=last?(last.left+last.right)/2:frame.left+left+(wrap.clientLeft||0)-(wrap.scrollLeft||0)+18;
     let zoomTop=last?last.bottom+8:frame.top+Math.max(first,liveBottom)+(wrap.clientTop||0)-(wrap.scrollTop||0);
     const toggleHeight=toggleBox?toggleBox.height+8:0,totalHeight=zoomBox.height+toggleHeight+44; /* tide slot1284 */
@@ -76404,6 +76411,32 @@ function simUiLayout1256(){
   if(!placed.some(box=>simUiOverlap1256(base,box))){simUiStyle1256(corner,'left',original);return;}
   const target=Math.max(...placed.map(box=>box.right))+8;
   if(target+zoomBox.width<=mapBox.right-6)simUiStyle1256(corner,'left',(target-mapBox.left-(mapNode.clientLeft||0)-margin)+'px');
+}
+/* 【v1481】3Dの画面でも、切り替えボタンをマップのときと同じ場所（＋／−のすぐ下）に置く。
+   マップの左列（カメラ・ものさし・月・太陽・＋／−）を同じ決まりで並べた時の位置を計算する。
+   大きさは、マップを一度開いたら実際に測った値を使う。 */
+var mapColumn1481={button:36,zoomW:34,zoomH:64};
+function mapTogglePlace1481(frame,left,first,liveBottom,shot,toggleBox,plainY){
+  const m=mapColumn1481,sizes=[...(shot?[[shot.width,shot.height]]:[]),[m.button,m.button],[m.button,m.button],[m.button,m.button]],boxes=[];
+  let x=left,y=Math.max(first,liveBottom),columnWidth=0;
+  for(const [w,h] of sizes){
+    if(y+h>frame.height-6&&boxes.length){x+=columnWidth+8;y=Math.max(6,Math.min(first,frame.height-h-6));columnWidth=0;}
+    const px=Math.max(6,Math.min(x,frame.width-w-6)),py=Math.max(6,Math.min(y,frame.height-h-6));
+    boxes.push({left:px,right:px+w,top:py,bottom:py+h});columnWidth=Math.max(columnWidth,w);y=py+h+8;
+  }
+  if(plainY!==undefined){   /* 全画面でないとき：下寄せの場所が左列に重なるなら、左列のすぐ下 */
+    const end=Math.max(...boxes.map(b=>b.bottom))+8;
+    const hit=boxes.some(b=>simUiOverlap1256({left,right:left+toggleBox.width,top:plainY,bottom:plainY+toggleBox.height},b,8));
+    return {x:left,y:hit&&end+toggleBox.height<=frame.height-6?end:plainY};
+  }
+  const last=boxes[boxes.length-1],total=m.zoomH+toggleBox.height+8+44;
+  let centre=(last.left+last.right)/2,zoomTop=last.bottom+8;
+  if(zoomTop+total>frame.height-6){
+    const w=Math.max(m.zoomW,toggleBox.width);
+    centre=Math.min(Math.max(...boxes.map(b=>b.right))+8,frame.width-w-6)+w/2;
+    zoomTop=Math.max(6,Math.min(boxes[0].top,frame.height-total-6));
+  }
+  return {x:centre-toggleBox.width/2,y:zoomTop+m.zoomH+8};
 }
 function simUiLayoutSchedule1256(){
   if(!simUiLayoutReady1256||simUiLayoutRaf1256)return;
