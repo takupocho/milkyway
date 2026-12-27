@@ -9033,7 +9033,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre></deta
               <button id="mobileSettingsBtn" type="button" class="constellation-toggle-btn settings-toggle-btn header-circle-btn" aria-label="設定を開く" title="設定"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><circle cx="12" cy="12" r="3.2" stroke="currentColor" stroke-width="1.8"/><circle cx="12" cy="12" r="7.1" stroke="currentColor" stroke-width="1.7" stroke-dasharray="2.3 1.5"/><path d="M12 2.5V5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3 7 7M17 17l1.7 1.7M18.7 5.3 17 7M7 17l-1.7 1.7" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></svg></button>
               <button id="mobileDisplayOptionsBtn" type="button" class="constellation-toggle-btn display-options-btn header-circle-btn" aria-label="表示メニューを開く">表示</button>
               <button id="iconInfoBtn" type="button" class="constellation-toggle-btn info-toggle-btn header-circle-btn" aria-label="アイコンの説明を表示" aria-pressed="false" title="アイコン説明">i</button>
-              <button id="mobileOrientationToggleBtn" type="button" class="constellation-toggle-btn orientation-toggle-btn header-circle-btn portrait" aria-label="縦横を切り替える"><span class="orientation-icon" aria-hidden="true"></span></button>
+              <button id="mobileOrientationToggleBtn" type="button" class="constellation-toggle-btn orientation-toggle-btn header-circle-btn portrait" aria-label="縦横を切り替える（スマホは長押しで全画面と通常の画面を切り替え）"><span class="orientation-icon" aria-hidden="true"></span></button>
               <button id="pcFsBtn1406" type="button" hidden class="constellation-toggle-btn header-circle-btn" aria-label="全画面にする（F11）" title="全画面（F11）"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9V4.5h5M20 9V4.5h-5M4 15v4.5h5M20 15v4.5h-5"/></svg></button>
               <button id="arModeBtn" type="button" hidden aria-hidden="true" class="constellation-toggle-btn ar-toggle-btn header-circle-btn">AR</button>
               <!-- 【v950】ドライブモード。スマホのみ。 -->
@@ -11176,7 +11176,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1481-light";
+const APP_VERSION="1482-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",otokoyamaClean:"男山",nagoyamaClean:"名古山霊苑",umedaskyClean:"梅田スカイビル",umedaTown:"梅田の街",himejiTown:"姫路の街",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama","nagoyamaClean"],order:null,crash:null};
@@ -36920,6 +36920,15 @@ let fsLongPressTimer=0,fsLongPressFired=false;
 function fsCancelLongPress(){
   if(fsLongPressTimer){clearTimeout(fsLongPressTimer);fsLongPressTimer=0;}
 }
+/* 【v1482】長押しで画面が入れ替わると、指の下に別のボタンが来る。指を離した時の1回だけ、押したことにしない。 */
+function fsSwallowClick1482(){
+  let timer=0;
+  const stop=e=>{e.preventDefault();e.stopImmediatePropagation();fsLongPressFired=false;end();};
+  const up=()=>{clearTimeout(timer);timer=setTimeout(end,450);};
+  const end=()=>{clearTimeout(timer);window.removeEventListener("click",stop,true);for(const t of ["pointerup","pointercancel","touchend","touchcancel"])window.removeEventListener(t,up,true);window.removeEventListener("pointerdown",end,true);};
+  window.addEventListener("click",stop,true);window.addEventListener("pointerdown",end,true);
+  for(const t of ["pointerup","pointercancel","touchend","touchcancel"])window.addEventListener(t,up,true);
+}
 if(el.mobileOrientationToggleBtn){
   el.mobileOrientationToggleBtn.addEventListener("pointerdown",()=>{
     if(!fsSimAvailable())return;
@@ -36927,7 +36936,8 @@ if(el.mobileOrientationToggleBtn){
     fsCancelLongPress();
     fsLongPressTimer=setTimeout(()=>{
       fsLongPressTimer=0;fsLongPressFired=true;
-      enterFullscreenSim();
+      fsSwallowClick1482();
+      if(fsSimActive)exitFullscreenSim();else enterFullscreenSim();   /* 【v1482】全画面なら通常の画面へ戻る */
     },FS_LONG_PRESS_MS);
   });
   ["pointerup","pointerleave","pointercancel"].forEach(type=>
