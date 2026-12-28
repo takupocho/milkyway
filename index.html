@@ -6324,6 +6324,8 @@ body.fs-sim .photo-canvas-wrap{--sim-ui-photo-top1256:108px;--sim-ui-map-top1256
 .train-picker-turns1264 button,.train-picker-rotate1264{padding:4px 10px;margin:0;border:1px solid #35536b;border-radius:18px;box-shadow:none;background:#12243b;color:#b8e6f3;font:600 13px/1.4 system-ui,sans-serif;}
 .train-picker-turns1264 button{width:36px;flex:none;min-width:36px;min-height:32px;font-size:22px;}
 .train-picker-turns1264 span{font:500 9px/1.4 system-ui,sans-serif;color:#a1bdce;}
+#trainPicker1264 .train-picker-turns1264 #pickAdd1495{width:auto;min-width:0;flex:0 1 auto;padding:4px 16px;border-color:#e8b45a;color:#ffd58a;font-size:14px;}
+#trainPicker1264 .train-picker-turns1264 #pickAdd1495[hidden]{display:none;}
 .train-picker-name1264{margin:8px 0 16px;text-align:center;white-space:pre-line;color:#f0f9ff;font:750 clamp(16px,2vw,23px)/1.4 system-ui,sans-serif;}
 .train-picker-footer1264{position:sticky;bottom:0;z-index:120;margin-top:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:7px 0 8px;background:linear-gradient(0deg,#071225 90%,rgba(7,18,37,0));}
 .train-picker-continue1264{display:flex;align-items:center;gap:17px;width:auto;margin:0;padding:9px 24px;min-height:40px;border:1px solid #d3edf5;border-radius:16px;box-shadow:none;background:#f5fbff;color:#102031;font:750 18px/1.3 system-ui,sans-serif;}
@@ -10257,7 +10259,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre></deta
                       <p id="trainPickerStep1264" class="train-picker-step1264">① 列車を選んでください</p>
                       <div id="trainPickerSelect1264">
                         <div id="trainPickerCarousel1264" class="train-picker-carousel1264" role="group" aria-label="列車を選択"></div>
-                        <div class="train-picker-turns1264"><button id="trainPickerPrev1264" type="button" aria-label="前の列車">‹</button><span>タップ・左右スワイプで選択</span><button id="trainPickerNext1264" type="button" aria-label="次の列車">›</button></div>
+                        <div class="train-picker-turns1264"><button id="trainPickerPrev1264" type="button" aria-label="前の列車">‹</button><span id="pickHint1495">タップ・左右スワイプで選択</span><button id="pickAdd1495" type="button" hidden>リアルな3Dを入れる</button><button id="trainPickerNext1264" type="button" aria-label="次の列車">›</button></div>
                       </div>
                       <div id="trainPickerFormation1264" class="train-picker-formation1264" hidden>
                         <div class="train-picker-count1264" role="group" aria-label="編成の両数">
@@ -11255,7 +11257,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1493-light";
+const APP_VERSION="1495-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",otokoyamaClean:"男山",nagoyamaClean:"名古山霊苑",takagiClean:"高木公園",takasagoClean:"高砂大橋",asayakeClean:"朝焼けパンダ",umedaskyClean:"梅田スカイビル",umedaTown:"梅田の街",himejiTown:"姫路の街",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama","nagoyamaClean","takagiClean","takasagoClean","asayakeClean"],order:null,crash:null};
@@ -11422,8 +11424,10 @@ function keepLater1456(mesh,miss,wait=4000){
 /* 使い終わった地図データを捨てる（スマホだけ。5秒ごと・読み込みの合間に） */
 function trim1456(){
   try{
-    if(document.hidden||realTerrainState.loadingKey||staticVectorFetchActive||staticVectorFetchQueue.length||worldMapPending>0)return;
-    const k=tight1456?.6:1,newest=(m,n)=>{while(m.size>n){m.delete(m.keys().next().value);KEEP1456.trims++;}};
+    if(document.hidden)return;
+    const busy=!!(realTerrainState.loadingKey||staticVectorFetchActive||staticVectorFetchQueue.length||worldMapPending>0),t1494=performance.now();
+    if(busy&&t1494-(trim1456.at||0)<15000)return;trim1456.at=t1494;   /* 【v1494】 */
+    const k=(tight1456?.6:1)*(busy?1.5:1),newest=(m,n)=>{while(m.size>n){m.delete(m.keys().next().value);KEEP1456.trims++;}};
     const lat=+el.lat.value,lon=+el.lon.value,mL=111320*Math.cos(lat*D2R);if(!Number.isFinite(lat+lon))return;
     const far=key=>{const q=/(\d+)[/,](\d+)[/,](\d+)$/.exec(key);if(!q)return false;const z=+q[1],n=2**z,lim=z>=14?7000:z>=12?30000:Infinity;if(lim===Infinity)return false;
       const lo=(+q[2]+.5)/n*360-180,la=Math.atan(Math.sinh(Math.PI*(1-2*(+q[3]+.5)/n)))/D2R;return Math.hypot((la-lat)*111320,(lo-lon)*mL)>lim;};
@@ -11439,7 +11443,7 @@ function bootNote1492(){
   try{
     if(WALK3D_PHOTO_MODELS1358.some(m=>m.loading)||bootBusy1492)return;
     const on=WALK3D_PHOTO_MODELS1358.filter(m=>m.on()&&m.store).map(m=>PHOTO_NAMES1408[m.key]||m.key),g=[...new Set(on)];
-    boot1492.tick((g.length?g.join("・")+"を表示中":"3Dなし")+(playbackTimer?"・再生中":"")+(khPhone1467?"・リアルな列車":"")+(sunsetLiveOn1491&&sunsetModeOn?"・動く夕焼け":""));
+    boot1492.tick((g.length?g.join("・")+"を表示中":"3Dなし")+(playbackTimer?"・再生中":"")+(khPhone1467?"・リアルな列車":"")+(cloudSkyOn1441()?"・雲":"")+(walkActive()?"・移動中":"")+(glLost1409?"・画面の作り直し"+glLost1409+"回":"")+(sunsetLiveOn1491&&sunsetModeOn?"・動く夕焼け":""));
   }catch(e){}
 }
 var bootBusy1492=false;
@@ -26728,14 +26732,31 @@ function skPhone1447(drag){
   return !!(st.progs.photoRes&&st.progs.photoRes.himejiClean&&st.progs.photoRes.himejiClean.ready)&&(skSeen1429()||playbackTimer===true);
 }
 function skResume1447(){const st=walk3dState1334(),r=skRun1429;r.on=true;r.last=0;st.usedSinceStop=true;st.last3d=true;r.def=-1;r.kept=(r.kept||0)+1;}
+/* 【v1494】同じく、止まった絵を作るときだけの作業用の紙（画面と同じ大きさが20〜30枚、約100MB）も手放す。次の止まった絵で作り直される */
+const rest1494={n:0,mb:0};
+function rest2d1494(){
+  const W=el.photoCanvas.width,H=el.photoCanvas.height,st=walk3dState1334();let px=0;
+  const drop=c=>{if(!c||c===el.photoCanvas||c.nodeType!==1||c.isConnected||c.width!==W||c.height!==H)return false;px+=W*H*4;c.width=c.height=1;return true;};
+  for(const k of Object.keys(drawPhoto))if(drop(drawPhoto[k]))drawPhoto[k]=null;
+  drawPhoto._waterAtlasMasksReady=false;drawPhoto._mountainReflectionRenderKey=null;drawPhoto._waterLandEdgeKey=null;
+  for(const k of ["nearAllow1361","nearRepaint1365","nearCopy1361","nearMask1361","waterMask1379","terrainMask1379"])if(drop(st[k]))st[k]=null;
+  st.nearPhotoMask1361=null;st.maskOk1379=false;
+  if(!sunsetLiveNeed1491()&&performance.now()-(sunsetLiveStat1491.at||-1e9)>1500){
+    for(const M of [sunsetCpuCanvases,sunsetGlOutCanvases,darumaPhotoCanvases1312])for(const k of Object.keys(M))if(drop(M[k]))delete M[k];
+    if(drop(sunsetCopyCanvas))sunsetCopyCanvas=null;if(drop(sunsetFieldCanvas))sunsetFieldCanvas=null;if(drop(sunsetMaskCanvas))sunsetMaskCanvas=null;if(drop(sunsetBrightCanvas))sunsetBrightCanvas=null;
+    if(drop(sunsetVividCanvas))sunsetVividCanvas=null;if(drop(sunsetRestoreCanvas))sunsetRestoreCanvas=null;if(drop(sunsetSkyMaskCanvas))sunsetSkyMaskCanvas=null;if(drop(sunsetGuardCanvas))sunsetGuardCanvas=null;
+    if(drop(sunsetWaterCutCanvas))sunsetWaterCutCanvas=null;if(drop(sunsetKmzMaskCanvas))sunsetKmzMaskCanvas=null;if(drop(railBridgeTintCanvas1279))railBridgeTintCanvas1279=null;if(drop(railReflectionCanvas1279))railReflectionCanvas1279=null;
+  }
+  rest1494.n++;rest1494.mb=Math.round(px/1e6);
+}
 /* 3Dだけで動いている間は、止まった絵で使う地形の板と画像（約75MB）をGPUから手放す。次に止まった絵を描くときに自動で作り直す */
 function glRest1447(now){
   const x=glTerrain,r=skRun1429;if(r.restN===undefined||now-r.restT>1000){r.restN=x.frames;r.restAt=now;}r.restT=now;   /* 動き続けている時間 */
   if(x.frames!==r.restN){r.restN=x.frames;r.restAt=now;}
-  if(now-r.restAt<3000||!x.gl||x.lost||!x.canvas||x.canvas.width<2)return;
+  if(now-r.restAt<1500||!x.gl||x.lost||!x.canvas||x.canvas.width<2)return;
   const gl=x.gl;for(const l of photoAtlas.levels)if(l.texture)gl.deleteTexture(l.texture);photoAtlasForgetTextures();
   if(waterAtlas.texture)gl.deleteTexture(waterAtlas.texture);waterAtlasForgetTexture();
-  x.canvas.width=x.canvas.height=1;drawPhoto._terrainRenderKey=null;
+  x.canvas.width=x.canvas.height=1;drawPhoto._terrainRenderKey=null;rest2d1494();
 }
 function skSky1447(){   /* 空（雲・星・色）だけを細かく描き直す */
   const fine=aimFineResolve(+el.facingAz.value,+el.facingAlt.value,+el.focalLength.value);
@@ -30638,7 +30659,7 @@ function sunsetLiveApply1491(ctx,W,H,masks){
   const t0=performance.now();sunsetLive1491=masks;
   try{applySunsetMode(ctx,state,W,H,E.toXY);q.n++;q.err="";return true;}
   catch(e){q.err=String(e&&e.message||e);return false;}
-  finally{sunsetLive1491=null;q.ms=performance.now()-t0;}
+  finally{sunsetLive1491=null;q.at=performance.now();q.ms=q.at-t0;}
 }
 function sunsetPhoneSet1491(v){
   sunsetLiveOn1491=!phone1409||!!v;const b=document.getElementById("sunsetLiveBtn1491");if(!b)return;b.style.display=phone1409?"":"none";
@@ -38371,7 +38392,7 @@ function toggleHomeScreen1250(){return setHomeScreenOpen1250(!homeScreenOpen1250
 function homeScreenOutsideAction1252(event){
   if(!homeScreenOpen1250)return;
   const target=event.target;
-  if(!target||pick1473.big&&pick1473.big.contains(target)||el.homeScreenOverlay.contains(target)||el.popupHomeBtn?.contains(target))return;
+  if(!target||target.closest?.("#photoStoreBox1411")||pick1473.big&&pick1473.big.contains(target)||el.homeScreenOverlay.contains(target)||el.popupHomeBtn?.contains(target))return;
   const control=target.closest?.('button,a[href],input,select,textarea,[tabindex],[role="button"]');
   if(control&&!control.disabled&&control!==document.body&&control!==document.documentElement)setHomeScreenOpen1250(false,{restoreFocus:false});
 }
@@ -67982,7 +68003,7 @@ function khPhoneInit1467(){
     khPhoneSet1467(!khPhone1467);try{scheduleSaveSettings();}catch(e){}
     if(!khPhone1467||!/-light$/.test(APP_VERSION))return;
     let have=[];try{have=await photoDbDo1411("readonly",s=>s.getAllKeys());}catch(e){}
-    if(!Object.keys(KH_NAME1467).some(k=>have.includes(k))){photoStoreOpen1411();const m=document.querySelector("#photoStoreBox1411 [data-msg]");if(m)m.textContent="列車のファイル（列車_…sc3d）を選んで保存すると、リアルな列車になります";}
+    if(!Object.keys(KH_NAME1467).some(k=>have.includes(k)))khAdd1495();
   });
 }
 const KH_BODY1466=Object.fromEntries(Object.values(KH_MODELS1466).filter(m=>m.body).map(m=>[m.body,m]));
@@ -68018,7 +68039,7 @@ function khLoad1465(M){
       for(const s of kmzSlots)if(s&&s.model&&khSet1469(s).includes(M)){if(s.train.run){delete s._runOffsetM;s.model._runPose=null;s.model._jrRigidPose=null;}else{const m=buildTrainModel(s.train);if(m)s.model=m;}}
       if(!M.pick1473||kmzSlots.some(s=>s&&s.train&&khSet1469(s).includes(M)))walk3dPhotoRedraw1359();
       pickLoaded1473(M,true);
-    }catch(e){if(M.pick1473){M.state=0;console.warn("[pick1473]",M.key,e);pickLoaded1473(M,false);return;}M.state=-1;walk3dPhotoRedraw1359();M.err=khErr1465=String(e&&e.message||e);console.warn("[kiha1465]",M.key,khErr1465);if(phone1409)showSkySearchPopup((KH_NAME1467[M.key]||M.key)+"のリアルな列車を出せません："+M.err+"<br>今までの列車で表示します");}
+    }catch(e){if(M.pick1473){M.state=0;console.warn("[pick1473]",M.key,e);pickLoaded1473(M,false);return;}M.state=-1;walk3dPhotoRedraw1359();M.err=khErr1465=String(e&&e.message||e);console.warn("[kiha1465]",M.key,khErr1465);if(phone1409)showSkySearchPopup((KH_NAME1467[M.key]||M.key)+"のリアルな列車を出せません："+M.err+"<br>今までの列車で表示します"+(/保存されていません/.test(M.err)?"。「表示」→「写真の3Dを保存」で「列車_全部まとめて.sc3d」を入れてください":""));}
   })();
 }
 /* この列車を新しい模型で描くか（使えるのに読んでいなければ読み始める） */
@@ -68415,7 +68436,7 @@ async function photoStoreAdd1411(file){
   const T=Object.values(KH_MODELS1466).find(q=>q.key===head.key);
   if(T){   /* 【v1467】列車 */
     if(new DataView(pm).getUint32(0,true)!==0x314e5254)throw new Error("列車のファイルが壊れています");
-    await photoDbDo1411("readwrite",s=>s.put({key:head.key,name:head.name,savedAt:Date.now(),data}));storeMeta1492([head.key,head.name,data.byteLength]);if(T.state===-1)T.state=0;T.err="";khErr1465="";walk3dPhotoRedraw1359();return head.name;
+    await photoDbDo1411("readwrite",s=>s.put({key:head.key,name:head.name,savedAt:Date.now(),data}));storeMeta1492([head.key,head.name,data.byteLength]);if(T.state===-1)T.state=0;T.err="";khErr1465="";T.none1473=false;if(trainPickerState1264.open){trainPickerState1264.drawKey="";pickKick1473();pickNote1495();}walk3dPhotoRedraw1359();return head.name;
   }
   const m=WALK3D_PHOTO_MODELS1358.find(q=>q.store&&q.key===head.key);if(!m)throw new Error("この版では使えない場所です");
   if(phone1409)pm3dCheck1492(pm);else walk3dPhotoParse1359(pm);   /* 読めることを確かめてからしまう */
@@ -68424,12 +68445,12 @@ async function photoStoreAdd1411(file){
 }
 function photoStoreOpen1411(){
   const o=document.createElement("div");o.id="photoStoreBox1411";o.style.cssText="position:fixed;inset:0;z-index:2147483000;background:rgba(0,0,0,.6);display:flex;align-items:center;justify-content:center;padding:16px";
-  o.innerHTML='<div style="background:#111a2c;color:#fff;border:1px solid #3d5680;border-radius:14px;padding:18px;max-width:420px;width:100%;max-height:80vh;overflow:auto;font-size:15px;line-height:1.6"><b style="font-size:17px">写真の3Dをこの端末に保存</b><div style="margin:6px 0 10px">「ファイル」に入れた .sc3d を選びます（まとめて選べます）。保存は端末の中だけで、どこにも送りません。</div><div data-list></div><div data-msg style="min-height:1.6em;color:#ffd97a"></div><input type="file" multiple style="display:none"><div style="display:flex;gap:10px;margin-top:10px"><button type="button" data-pick style="flex:1;min-height:44px;border-radius:10px;border:0;background:#3b82f6;color:#fff;font-size:15px">ファイルを選ぶ</button><button type="button" data-close style="flex:1;min-height:44px;border-radius:10px;border:1px solid #6b7fa3;background:none;color:#fff;font-size:15px">閉じる</button></div></div>';
+  o.innerHTML='<div style="background:#111a2c;color:#fff;border:1px solid #3d5680;border-radius:14px;padding:18px;max-width:420px;width:100%;max-height:80vh;overflow:auto;font-size:15px;line-height:1.6"><b style="font-size:17px">写真の3Dをこの端末に保存</b><div style="margin:6px 0 10px">「ファイル」に入れた .sc3d を選びます（まとめて選べます）。保存は端末の中だけで、どこにも送りません。</div><div data-list style="max-height:38vh;overflow-y:auto;-webkit-overflow-scrolling:touch"></div><div data-msg style="min-height:1.6em;color:#ffd97a"></div><input type="file" multiple style="display:none"><div style="display:flex;gap:10px;margin-top:10px"><button type="button" data-pick style="flex:1;min-height:44px;border-radius:10px;border:0;background:#3b82f6;color:#fff;font-size:15px">ファイルを選ぶ</button><button type="button" data-close style="flex:1;min-height:44px;border-radius:10px;border:1px solid #6b7fa3;background:none;color:#fff;font-size:15px">閉じる</button></div></div>';
   const q=x=>o.querySelector(x),inp=q("input"),msg=q("[data-msg]"),list=q("[data-list]");let busy=false;
   const show=async()=>{
     let rows=[];try{rows=await storeRows1492();await photoStoreRefresh1411();}catch(e){msg.textContent="保管庫を開けません。プライベートブラウズでは使えません";}
     list.textContent=rows.length?"":"保存済み：まだありません";
-    for(const r of rows){const d=document.createElement("div");d.style.cssText="display:flex;align-items:center;gap:8px;margin:4px 0";const t=document.createElement("span");t.style.cssText="flex:1;min-width:0;white-space:nowrap";t.textContent="✓ "+r.name+"（"+r.mb.toFixed(1)+"MB）";
+    for(const r of rows){const d=document.createElement("div");d.style.cssText="display:flex;align-items:center;gap:8px;margin:4px 0";const t=document.createElement("span");t.style.cssText="flex:1;min-width:0;line-height:1.35";t.textContent="✓ "+r.name+"（"+r.mb.toFixed(1)+"MB）";
       const x=document.createElement("button");x.type="button";x.textContent="消す";x.style.cssText="flex:0 0 auto;width:auto;min-height:36px;padding:0 12px;border-radius:8px;border:1px solid #6b7fa3;background:none;color:#fff";
       x.onclick=async()=>{if(busy||!confirm(r.name+"をこの端末から消しますか？"))return;const gm=WALK3D_PHOTO_MODELS1358.find(q=>q.key===r.key),gk=gm&&gm.group1488||r.key,b=document.getElementById("popup"+gk[0].toUpperCase()+gk.slice(1)+"PhotoBtn");if(b&&b.getAttribute("aria-pressed")==="true")b.click();
         await photoDbDo1411("readwrite",s=>s.delete(r.key));const m=WALK3D_PHOTO_MODELS1358.find(k=>k.key===r.key);if(m)m.dec=null;show();};
@@ -68500,24 +68521,36 @@ function photoShrink1409(bmp,k){
    ・写真を2048×2048の板にまとめ、描く回数を減らす（写真のまわりに8画素の余白をつけて、隣の写真がにじまないようにする）。
    ・25mほどの部品ごとに画面に入るかを調べ、見えない部品と足元の地形の区画は描かない。
    ・前のコマをGPUが描き終えるまで、次を送らない（たまって固まるのを防ぐ）。PCは今までどおり。 */
-const ATLAS1410=2048,GUT1410=8;
-function atlasPlace1410(size,ids){   /* 背の高い順に棚へ並べる。入らなければ null */
-  const at=[],A=ATLAS1410;let x=0,y=0,h=0;
+const GUT1410=8;
+/* 【v1494】前は2048角と決めていたので、680角や1024角の写真は1枚の台紙の半分も埋まらず、空きのまま画像メモリーを使っていた
+   （姫路城 269→126MB ぶん、鬼ヶ城 314→147MB ぶん）。写真に合う幅を選び、余りは切り落とす。写真の細かさは同じ。 */
+const ATLAS_W1494=[2048,2080,2112,2160,2256];
+function atlasPlace1410(size,ids,A){   /* 背の高い順に棚へ並べる。入らなければ null */
+  const at=[];let x=0,y=0,h=0,w1=0;
   for(const i of ids.slice().sort((a,b)=>size[b][1]-size[a][1]||size[b][0]-size[a][0])){
     const w=size[i][0]+2*GUT1410,k=size[i][1]+2*GUT1410;if(x+w>A){x=0;y+=h;h=0;}if(w>A||y+k>A)return null;
-    at.push([i,x+GUT1410,y+GUT1410]);x+=w;h=Math.max(h,k);
+    at.push([i,x+GUT1410,y+GUT1410]);x+=w;w1=Math.max(w1,x);h=Math.max(h,k);
   }
-  return at;
+  at.W=Math.ceil(w1/16)*16;at.H=Math.ceil((y+h)/16)*16;return at;   /* 16の倍数＝縮小版（4段）がずれない */
 }
+function atlasMb1494(at){return at.W*at.H*4*4/3/1e6;}
 function atlasPlan1410(d,scale,order){
-  const size=d.dims.map(q=>q.map(v=>Math.max(2,Math.round(v*scale)))),out=[];let i=0;
-  while(i<order.length){
-    let n=0,area=0;while(i+n<order.length&&area<ATLAS1410*ATLAS1410){const q=size[order[i+n]];area+=(q[0]+2*GUT1410)*(q[1]+2*GUT1410);n++;}
-    let at=null;while(n>1&&!(at=atlasPlace1410(size,order.slice(i,i+n))))n-=Math.max(1,n>>5);
-    if(!at)at=atlasPlace1410(size,order.slice(i,i+n));if(!at)throw new Error("写真をまとめられません");
-    out.push(at);i+=n;
+  const size=d.dims.map(q=>q.map(v=>Math.max(2,Math.round(v*scale)))),n0={};let best=null;
+  for(const i of order){const k=size[i].join();n0[k]=(n0[k]||0)+1;}
+  const top=Object.keys(n0).sort((a,b)=>n0[b]-n0[a])[0],odd=order.filter(i=>size[i].join()!==top),list=[order];
+  if(odd.length&&odd.length<=order.length/4)list.push([...order.filter(i=>size[i].join()===top),...odd]);   /* 形の違う写真は最後にまとめる */
+  for(const A of ATLAS_W1494)for(const L of list){
+    const out=[];let i=0,mb=0;
+    while(i<L.length){
+      let n=0,area=0;while(i+n<L.length&&area<A*A){const q=size[L[i+n]];area+=(q[0]+2*GUT1410)*(q[1]+2*GUT1410);n++;}
+      let at=null;while(n>1&&!(at=atlasPlace1410(size,L.slice(i,i+n),A)))n-=Math.max(1,n>>5);
+      if(!at)at=atlasPlace1410(size,L.slice(i,i+n),A);if(!at){mb=Infinity;break;}
+      out.push(at);mb+=atlasMb1494(at);i+=n;
+    }
+    if(mb<(best?best.mb-.5:Infinity))best={size,out,mb};
   }
-  return {size,out};
+  if(!best)throw new Error("写真をまとめられません");
+  return best;
 }
 function photoAtlasRes1410(gl,g,m,d){
   const T=d.table,U=d.unit,parts=[],byImg=d.imgs.map(()=>[]);
@@ -68531,19 +68564,19 @@ function photoAtlasRes1410(gl,g,m,d){
   const mor=i=>{const q=byImg[i][0];if(!q)return 0;const x=(q.x+32768)/30|0,y=(q.y+32768)/30|0;let v=0;for(let k=0;k<12;k++)v+=((x>>k&1)+(y>>k&1)*2)*4**k;return v;};
   const key=d.imgs.map((_,i)=>mor(i)),order=d.imgs.map((_,i)=>i).filter(i=>byImg[i].length).sort((a,b)=>key[a]-key[b]);
   let used=0;for(const k in g.photoRes)used+=g.photoRes[k].mb||0;
-  const one=ATLAS1410*ATLAS1410*4*4/3/1e6,cap=Math.max(1,Math.floor(Math.max(60,Math.min(180,270-used))/2**Math.min(3,glLost1409+lite1447)/one));
+  const cap=Math.max(60,Math.min(180,270-used))/2**Math.min(3,glLost1409+lite1447);
   let scale=1,plan=atlasPlan1410(d,1,order);
-  if(plan.out.length>cap){let lo=.05,hi=1;for(let k=0;k<9;k++){const c=(lo+hi)/2,q=atlasPlan1410(d,c,order);if(q.out.length<=cap){lo=c;scale=c;plan=q;}else hi=c;}if(plan.out.length>cap){scale=lo;plan=atlasPlan1410(d,lo,order);}}
-  const r=g.photoRes[m.key]={ready:false,tex:new Array(plan.out.length).fill(null),mb:plan.out.length*one,scale,bad:0,parts:[]};
+  if(plan.mb>cap){let lo=.05,hi=1;for(let k=0;k<9;k++){const c=(lo+hi)/2,q=atlasPlan1410(d,c,order);if(q.mb<=cap){lo=c;scale=c;plan=q;}else hi=c;}if(plan.mb>cap){scale=lo;plan=atlasPlan1410(d,lo,order);}}
+  const r=g.photoRes[m.key]={ready:false,tex:new Array(plan.out.length).fill(null),mb:plan.mb,scale,bad:0,parts:[]};
   /* 写真の位置と三角形の番号を、板に合わせて作り直す */
   if(m.key==="himejiClean")realPrep1457(d);   /* 【v1457】 */
-  const vb8=new Uint8Array(d.vbytes),uv=new Uint16Array(vb8.buffer,d.nv*6,d.nv*2),idx=new Uint32Array(d.ni),A=ATLAS1410;let o=0;
+  const vb8=new Uint8Array(d.vbytes),uv=new Uint16Array(vb8.buffer,d.nv*6,d.nv*2),idx=new Uint32Array(d.ni);let o=0;
   plan.out.forEach((at,ai)=>{
     const pos=new Map(at.map(q=>[q[0],q]));
     for(const i of order){const q=pos.get(i);if(!q)continue;const [w,h]=plan.size[i];
       for(const P of byImg[i]){
         const v0=T[P.p*5],vn=T[P.p*5+1],i0=T[P.p*5+2],ic=T[P.p*5+3];
-        for(let k=v0;k<v0+vn;k++){uv[k*2]=Math.round((q[1]*65535+uv[k*2]*w)/A);uv[k*2+1]=Math.round((q[2]*65535+uv[k*2+1]*h)/A);}
+        for(let k=v0;k<v0+vn;k++){uv[k*2]=Math.round((q[1]*65535+uv[k*2]*w)/at.W);uv[k*2+1]=Math.round((q[2]*65535+uv[k*2+1]*h)/at.H);}
         idx.set(d.idx.subarray(i0,i0+ic),o);P.tex=ai;P.start=o;P.count=ic;o+=ic;r.parts.push(P);
       }}
   });
@@ -68554,10 +68587,11 @@ function photoAtlasRes1410(gl,g,m,d){
   if(m.key==="himejiClean"){const w=realTrees1457(d),q=w&&r.parts.filter(P=>d.table[P.p*5+4]===w.im);if(q&&q.length){const s0=Math.min(...q.map(P=>P.start)),n0=q.reduce((a,P)=>a+P.count,0);if(q.every(P=>P.tex===q[0].tex&&P.start+P.count<=s0+n0)){const at=r.parts.indexOf(q[0]);r.parts=r.parts.filter(P=>!q.includes(P));r.parts.splice(at,0,...realCells1457(d,idx,s0,n0,q[0].tex));}}}   /* 【v1457】 */
   gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,idx,gl.STATIC_DRAW);gl.bindVertexArray(null);r.vao=vao;r.buf=[vb,ib];
   (async()=>{
-    const c=document.createElement("canvas");c.width=c.height=A;const x=c.getContext("2d",{alpha:false});x.imageSmoothingQuality="high";
+    const c=document.createElement("canvas"),x=c.getContext("2d",{alpha:false});
     const ext=gl.getExtension("EXT_texture_filter_anisotropic"),alive=()=>walk3dState1334().gl===gl&&g.photoRes[m.key]===r;
     for(let ai=0;ai<plan.out.length;ai++){
-      x.fillStyle="#777";x.fillRect(0,0,A,A);const at=plan.out[ai];let next=0;
+      const at=plan.out[ai];if(c.width!==at.W||c.height!==at.H){c.width=at.W;c.height=at.H;}x.imageSmoothingQuality="high";
+      x.fillStyle="#777";x.fillRect(0,0,at.W,at.H);let next=0;
       bootBusy1492=true;boot1492.stage((PHOTO_NAMES1408[m.key]||m.key)+"の画像を準備中 "+(ai+1)+"/"+plan.out.length);   /* 【v1492】 */
       const work=async()=>{while(next<at.length){const [i,X,Y]=at[next++],[w,h]=plan.size[i];
         try{const b=await createImageBitmap(d.imgs[i]),G=GUT1410;x.drawImage(b,X-G,Y-G,w+2*G,h+2*G);x.drawImage(b,X,Y,w,h);b.close&&b.close();}catch(e){r.bad++;}}};
@@ -70401,7 +70435,7 @@ void main(){
     const l=gl.getAttribLocation(prog.p,"aPos");gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);return v;};
   progs.skyVao=quad(progs.sky);
   progs.skyTex=gl.createTexture();
-  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();glLost1409++;const s2=walk3dState1334();s2.mesh=null;s2.gl=null;s2.progs=null;});
+  canvas.addEventListener("webglcontextlost",e=>{e.preventDefault();glLost1409++;if(!boot1492.gone)boot1492.stage("画面の作り直し"+glLost1409+"回目");const s2=walk3dState1334();s2.mesh=null;s2.gl=null;s2.progs=null;});
   st.gl=gl;st.canvas=canvas;st.progs=progs;
   return progs;
 }
@@ -70610,7 +70644,7 @@ function walk3dTryDraw1334(){
     if(walkGo1455()){walk3dAtlasAhead1345(lat,lon,az,speed1335);walk3dPhotoSync1345(mesh);}
     else if(replay3dCall1381||pilotOn)walk3dPhotoSync1345(mesh);
     const drawn1381=(fish1439?fishDraw1439:walk3dDrawCore1340)(null,{sky,mesh,ex,ey,W,H,az,alt,lat,lon});
-    if(drawn1381)st.shown1449=true;   /* 【v1449】 */
+    if(drawn1381){st.shown1449=true;if(phone1409&&phoneSmooth1411)glRest1447(performance.now());}   /* 【v1449】【v1494】 */
     gpu1410.hold=0;if(pace1410&&drawn1381)fenceSet1410(st.gl);
     if(drawn1381)miniLive1423();
     if(drawn1381&&walkGo1455())try{aheadRun1455();if(!driveOn1455())replay3dAhead1381(DRIVE_AHEAD1455);}catch(e){st.lastError="先読み: "+String(e&&e.message||e);}   /* 【v1455】 */
@@ -77945,7 +77979,7 @@ function trainPickerSelect1264(index,direction=0){
   if(direction<0&&delta<.001)delta+=Math.PI*2;
   s.buttons.forEach((button,i)=>button.setAttribute('aria-pressed',String(i===s.index)));
   document.getElementById('trainPickerName1264').textContent=trainPickerBodies1264[s.index].name.replace(' ','\n');
-  pickKick1473();
+  pickKick1473();pickNote1495();
   if(trainPickerReduced1264()){s.angle+=delta;s.turn=null;trainPickerCarouselPaint1264();}
   else if(Math.abs(delta)>.001){s.turn={from:s.angle,to:s.angle+delta,at:performance.now()};trainPickerAnimate1264();}
 }
@@ -77960,7 +77994,7 @@ function trainPickerStep1264(step){
   document.getElementById('trainPickerContinue1264').setAttribute('aria-label',s.step===1?'次へ：編成の両数を選ぶ':'次へ：地図で置く場所を選ぶ');
   document.getElementById('trainPickerError1264').hidden=true;
   if(s.step===1)s.angle=-s.index*Math.PI*2/trainPickerBodies1264.length;
-  trainPickerCount1264(s.cars);trainPickerPaint1264(true);trainPickerAnimate1264();
+  trainPickerCount1264(s.cars);trainPickerPaint1264(true);trainPickerAnimate1264();pickNote1495();
   if(el.homeScreenPanel1250)el.homeScreenPanel1250.scrollTop=0;
   trainPickerEditSync1268();
 }
@@ -78025,6 +78059,7 @@ function trainPickerKeyboard1264(event){
   const shift=direction=>trainPickerSelect1264(s.index+direction,direction);
   document.getElementById('trainPickerPrev1264').addEventListener('click',()=>shift(-1));
   document.getElementById('trainPickerNext1264').addEventListener('click',()=>shift(1));
+  document.getElementById('pickAdd1495').addEventListener('click',khAdd1495);
   carousel.addEventListener('keydown',event=>{if(event.key==='ArrowLeft'||event.key==='ArrowRight'){event.preventDefault();shift(event.key==='ArrowLeft'?-1:1);}});
   carousel.addEventListener('pointerdown',event=>{if(event.isPrimary!==false)s.swipe={x:event.clientX,y:event.clientY};});
   carousel.addEventListener('pointerup',event=>{const start=s.swipe;s.swipe=null;if(!start)return;const dx=event.clientX-start.x,dy=event.clientY-start.y;if(Math.abs(dx)>36&&Math.abs(dx)>Math.abs(dy)*1.3){s.suppressClick=performance.now()+400;shift(dx<0?1:-1);}});
@@ -78197,9 +78232,18 @@ function pickFree1473(){
 }
 function pickDrop1473(M){const g=pick1473.g,q=g&&g.kh1466&&g.kh1466[M.key];if(!q)return;const gl=pick1473.gl;gl.deleteTexture(q.t);gl.deleteBuffer(q.b0);gl.deleteBuffer(q.b1);gl.deleteVertexArray(q.vao);delete g.kh1466[M.key];}
 function pickLoad1473(M){if(M.state===0&&!M.none1473){M.pick1473=true;khLoad1465(M);}return M.state===2;}
+/* 【v1495】スマホ：選んでいる列車のリアルな3Dが端末に無ければ、入れるボタンを出す */
+function pickNote1495(){
+  const b=document.getElementById("pickAdd1495"),h=document.getElementById("pickHint1495");if(!b||!h)return;const s=trainPickerState1264;
+  const no=phone1409&&s.open&&pickOn1473()&&khSet1469(pickTrain1473(s.index,1)).some(m=>m.none1473);b.hidden=!no;h.style.display=no?"none":"";
+}
+function khAdd1495(){   /* 保存の窓を開いて、どのファイルかを案内する */
+  if(!document.getElementById("photoStoreBox1411"))photoStoreOpen1411();
+  const m=document.querySelector("#photoStoreBox1411 [data-msg]");if(m)m.textContent="「列車_全部まとめて.sc3d」を選ぶと、全部の列車がリアルになります";
+}
 /* 読み込みが済んだ・だめだった（khLoad1465 から呼ぶ） */
 function pickLoaded1473(M,ok){
-  if(!ok&&M.pick1473){M.none1473=true;M.pick1473=false;}
+  if(!ok&&M.pick1473){M.none1473=true;M.pick1473=false;}pickNote1495();
   if(trainPickerState1264.open)setTimeout(pickPump1473,0);else pickFree1473();
 }
 /* 選んでいる列車を先に、残りを1車種ずつ読んで一覧の絵を作る */
