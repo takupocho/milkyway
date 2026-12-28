@@ -11255,7 +11255,7 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1492-light";
+const APP_VERSION="1493-light";
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",otokoyamaClean:"男山",nagoyamaClean:"名古山霊苑",takagiClean:"高木公園",takasagoClean:"高砂大橋",asayakeClean:"朝焼けパンダ",umedaskyClean:"梅田スカイビル",umedaTown:"梅田の街",himejiTown:"姫路の街",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama","nagoyamaClean","takagiClean","takasagoClean","asayakeClean"],order:null,crash:null};
@@ -30632,7 +30632,7 @@ document.getElementById("darumaPhotoExposureBtn1312")?.addEventListener("click",
    ・太陽の位置は、空を描いたときの投影（walk3dCelEnv1348.toXY）。
    ========================================================= */
 var sunsetLive1491=null,sunsetLiveOn1491=!phone1409,sunsetLiveStat1491={n:0,ms:0,err:""};
-function sunsetLiveNeed1491(){try{return sunsetLiveOn1491&&sunsetModeOn&&!arActive&&!!walk3dCelEnv1348&&sunsetModeWeight(state)>.002;}catch(e){return false;}}
+function sunsetLiveNeed1491(){try{return (sunsetLiveOn1491||scrub1493.busy)&&sunsetModeOn&&!arActive&&!!walk3dCelEnv1348&&sunsetModeWeight(state)>.002;}catch(e){return false;}}
 function sunsetLiveApply1491(ctx,W,H,masks){
   const E=walk3dCelEnv1348,q=sunsetLiveStat1491;if(!E||!E.toXY||E.W!==W||E.H!==H)return false;
   const t0=performance.now();sunsetLive1491=masks;
@@ -53458,13 +53458,61 @@ function keep3dDraw1449(ctx){
     q.n++;drawPhoto._terrainRenderKey=null;return true;
   }catch(e){q.last=String(e&&e.message||e);return false;}
 }
+/* ═════ 【v1493】スマホ：時間バー・時刻のボタン・ダイヤルで時刻を続けて送っている間 ═════
+   前は1目盛りごとに、止まった絵の描き方（画面まるごとの写しを作る・三角形200〜370万枚）を休みなく繰り返していた。
+   iPhone ではここでメモリーが足りなくなって落ちた（朝焼けパンダで時間バーを送ったとき）。
+   続けて送っている間は再生と同じ3Dの描き方にし、GPUが描き終えるまで次を送らない。手を止めたら、いつもの絵を1回だけ作る。 */
+var scrub1493={at:-1e9,jd:"",ex:"",only:false,seen:-1e9,busy:false,on:false,t:0,next:0,n:0,skip:0,slow:0,why:""};
+function scrubCan1493(){
+  const st=walk3dState1334();
+  if(!phone1409||!phoneSmooth1411||!walk3dOn1334||!walk3dFullOn1353)return "OFF";
+  if(arActive||liveOn||playbackTimer||cloudSeaVisible||showBelowHorizon||document.hidden)return "表示";
+  if(walkActive()||photoDragging||zoomActive1384()||camActive1386()||camRec1387.on||replay3dActive1381()||trainChaseOn||osmMapScreenOpen||skRun1429.on||walk3dSettle1344)return "ほかの動き";
+  if(!st.gl||st.gl.isContextLost()||!st.mesh||!st.mesh.rayVao||!st.mesh.nearVao||!st.sky||!st.progs)return "網なし";
+  if(st.mesh.key!==walk3dKey1334())return "網が古い";
+  return "";
+}
+function scrubDraw1493(ctx){
+  const q=scrub1493;
+  if(!phone1409||q.busy||walk3dSkyOnly1342||typeof photoCtx==="undefined"||ctx!==photoCtx)return false;
+  const now=performance.now();
+  /* 時刻・方位・仰角・焦点距離のどれかが続けて変わっているか。明るさのつまみは、3Dにせず間をあけるだけ */
+  const k=[state.jd,state.facingAz,state.facingAlt,state.focalLength].join(),e=[state.iso,state.shutter,state.aperture].join();
+  if(k!==q.jd||e!==q.ex){if(now-q.seen<450){q.at=now;q.only=k===q.jd;}q.jd=k;q.ex=e;q.seen=now;}
+  if(now-q.at>450)return false;
+  try{
+    q.why=scrubCan1493();
+    if(q.only&&!q.why)q.why="明るさ";
+    if(q.why==="網なし"||q.why==="網が古い"||q.why==="明るさ"){   /* まだ3Dの準備中：いつもの描き方のまま、間をあけて描く */
+      clearTimeout(q.t);q.t=setTimeout(scrubEnd1493,380);q.on=true;
+      if(now<q.next){q.skip++;return true;}
+      q.slow=now;return false;
+    }
+    if(q.why)return false;
+    clearTimeout(q.t);q.t=setTimeout(scrubEnd1493,380);
+    if(!q.on){q.on=true;boot1492.stage("時刻や向きを送っている途中・"+(WALK3D_PHOTO_MODELS1358.some(m=>m.on()&&m.store)?"3Dあり":"3Dなし"));}
+    if(now<q.next){q.skip++;return true;}   /* 描くのにかかった時間と同じだけ、息をつく */
+    const st=walk3dState1334();let ok=false;st.last3d=true;q.busy=keep3dCall1449=true;
+    try{ok=walk3dTryDraw1334();}finally{q.busy=keep3dCall1449=false;}
+    if(!ok){q.why=st.lastReason||"描けない";st.last3d=false;return false;}
+    q.n++;const end=performance.now();q.next=end+Math.min(150,end-now);return true;
+  }catch(e){q.why=String(e&&e.message||e);return false;}
+}
+function scrubEnd1493(){
+  const q=scrub1493,st=walk3dState1334();if(!q.on)return;
+  q.on=false;q.at=-1e9;q.seen=-1e9;q.next=0;bootNote1492();
+  if(!walkActive()&&!photoDragging&&!camActive1386()&&!playbackTimer){st.usedSinceStop=false;st.last3d=false;}
+  drawPhoto._terrainRenderKey=null;update();
+}
 function drawPhoto(ctx,s){
   /* 【v1334】3Dで前進している間の通常の描き直しは、止まったときの描き直し（walk3dEndWalk1334）にまとめる。 */
   if(walk3dDefer1334(ctx))return;
+  if(scrubDraw1493(ctx))return;   /* 【v1493】 */
   if(keep3dDraw1449(ctx))return;   /* 【v1449】 */
   const f=terrainGridFrame1323();f.depth++;
   try{return drawPhotoInner1323(ctx,s);}
-  finally{if(--f.depth===0){f.valid=false;f.result=undefined;f.key=null;}}
+  finally{const w1493=scrub1493;if(w1493.slow){const e=performance.now();w1493.next=e+Math.min(300,Math.max(80,(e-w1493.slow)*1.5));w1493.slow=0;}   /* 【v1493】 */
+    if(--f.depth===0){f.valid=false;f.result=undefined;f.key=null;}}
 }
 function drawPhotoInner1323(ctx,s){
   waterMirrorScene1307=null;
