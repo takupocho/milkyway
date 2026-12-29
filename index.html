@@ -9126,6 +9126,7 @@ OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.</pre></deta
                 <button id="popupFujiDetailBtn" type="button" class="constellation-toggle-btn">富士山 精細</button>
                 <div class="display-popup-section-title">シミュレーション画面</div>
                 <!-- 【v960】夕焼けモード。設定→開発者の中だけでは撮影中に遠いので、ここにも置く。 -->
+                <button id="popupNatBtn1507" type="button" class="constellation-toggle-btn display-control-btn" aria-pressed="false" title="衛星写真などを貼っていないとき、朝から夜までの空の色・山の影・霞みを自然な光で描きます。押すたびに 雲あり → 雲なし → OFF。使っている間は、開発者の空・地面・明るさの調整と夕焼けモードは掛かりません">自然な光</button>
                 <button id="popupSunsetModeBtn" type="button" class="constellation-toggle-btn display-control-btn active" aria-pressed="true" title="夕焼け・朝焼けの時間だけ、太陽を中心に逆光の色味を掛けます">夕焼けモード</button>
                 <button id="sunsetLiveBtn1491" type="button" class="constellation-toggle-btn display-control-btn" style="display:none" aria-pressed="false" title="再生・移動の間も夕焼けの色のままにします">動いている間も夕焼け：OFF</button>
                 <!-- 【v982】省電力。動いているあいだのコマ数を30/秒に抑える。 -->
@@ -11258,7 +11259,8 @@ function actMonSetShown(on){
 
 /* このファイルのバージョン。ファイル名と必ず一致させること。
    画面左下に常時表示されるので、どの版が動いているか実機でも確認できる。 */
-const APP_VERSION="1506-light";
+const APP_VERSION="1509-light";
+var natMode1507=/iPhone|iPad|Android|Mobile/i.test(navigator.userAgent)?"off":"cloud";   /* 【v1507】自然な光：cloud=雲あり clear=雲なし off。スマホは最初OFF */
 /* 【v1412】スマホで同時に出す写真の3Dは2つまで、大きい3か所は1つだけ。超えたら先に出していた方をOFFにする。
    前回落ちていたら（印が残っていたら）、新しい方の1つだけ（1つで落ちたなら全部OFF）にして開く。 */
 const PHOTO_LIMIT1412={name:{himeji:"姫路城",himejiClean:"姫路城",hakucho:"白鳥城",hakuchoClean:"白鳥城",nagoyama:"名古山霊苑",otokoyama:"男山",umedasky:"梅田スカイビル",pltower:"PLの塔",gifu:"岐阜城",tobai:"唐梅閣",tobaiClean:"唐梅閣",pltowerClean:"PLの塔",akashiClean:"明石海峡大橋",gifuClean:"岐阜城",otokoyamaClean:"男山",nagoyamaClean:"名古山霊苑",takagiClean:"高木公園",takasagoClean:"高砂大橋",asayakeClean:"朝焼けパンダ",umedaskyClean:"梅田スカイビル",umedaTown:"梅田の街",himejiTown:"姫路の街",onigajoClean:"鬼ヶ城"},big:["himeji","hakucho","nagoyama","nagoyamaClean","takagiClean","takasagoClean","asayakeClean"],order:null,crash:null};
@@ -26878,8 +26880,8 @@ function skProgs1428(gl,g){
   const HEAD=`#version 300 es
 precision highp float;
 ${COMMON}
-uniform vec4 uPOff;uniform float uMirror;uniform float uWz;out float vUp;out vec2 vUV;out float vW;out float vHaze;out float vRelief;out vec4 vC;out vec3 vP;
-void put(vec3 P){vP=P;vec3 r=geoRel(vec3(uPOff.xy+P.xy,P.z));float dM=length(r.xy),drop=dM*dM/(2.0*REFF);vec3 q=vec3(r.xy,r.z-drop);vUp=1.0;
+uniform vec4 uPOff;uniform float uMirror;uniform float uWz;out float vUp;out vec2 vUV;out float vW;out float vHaze;out float vRelief;out vec4 vC;out vec3 vP;out highp vec3 n7S;
+void put(vec3 P){vP=P;n7S=vec3(uPOff.xy+P.xy,P.z-dot(uPOff.xy+P.xy,uPOff.xy+P.xy)/(2.0*REFF));vec3 r=geoRel(vec3(uPOff.xy+P.xy,P.z));float dM=length(r.xy),drop=dM*dM/(2.0*REFF);vec3 q=vec3(r.xy,r.z-drop);vUp=1.0;
   if(uMirror>0.5){vUp=P.z-uWz-0.01;q.z=uWz-max(vUp,0.0)-uEye.z-drop;}
   gl_Position=uVP*vec4(q,1.0);vW=uMirror>0.5?gl_Position.w:gl_Position.w*0.999-0.5;float d=dM/1000.0;vHaze=(d>1.0)?clamp(1.0-exp(-(d-1.0)/16.0),0.0,1.0):0.0;
   vRelief=clamp((degrees(atan(r.z-drop,max(dM,1.0)))+8.0)/24.0,0.0,1.0);}`;
@@ -27556,7 +27558,8 @@ function hmBegin1427(gl,g,m,r,mesh,common,dayF){
   const h=hmReady1427(gl,g,m,r);if(!h)return null;
   if(realOn1457(m))try{realShadow1457(gl,g,m,r);}catch(e){r.sh1457=null;himejiReal1457=false;walk3dState1334().lastError="お城の影: "+String(e&&e.message||e);}   /* 【v1457】 */
   const P=hmProg1427(gl,g,m),L=P.L,tn=mesh.tune,c=(u,v)=>gl.uniform3f(u,v[0],v[1],v[2]);
-  gl.useProgram(P.p);common(L);gl.uniform1f(L.uDay,dayF);gl.uniform3f(L.uTexHaze,tn.hazeRgb[0]/255,tn.hazeRgb[1]/255,tn.hazeRgb[2]/255);
+  gl.useProgram(P.p);common(L);if(L.n7C&&realOn1457(m)&&!phone1409)gl.uniform1f(L.n7C,0);   /* 【v1508】お城の「自然な見え方」は自分の影を持っている */
+  gl.uniform1f(L.uDay,dayF);gl.uniform3f(L.uTexHaze,tn.hazeRgb[0]/255,tn.hazeRgb[1]/255,tn.hazeRgb[2]/255);
   gl.uniform1f(L.uTexGain,tn.day/100);gl.uniform1f(L.uTexNight,tn.night/100);gl.uniform1f(L.uTexHazeK,tn.haze/100);gl.uniform1i(L.uPTex,12);gl.uniform1i(L.uLTex,27);
   gl.uniform4f(L.uOn,li.k,li.k>0?li.dusk:0,li.amb||0,0);gl.uniform1f(L.uTop,li.top||0);if(L.uBloom1463)gl.uniform3fv(L.uBloom1463,li.bloom||[0,0,0]);gl.uniform1f(L.uHana1450,phone1409&&!(himejiTree1458&&!tight1456)?(li.hana?1:0):li.hana===0?0:1);realSet1457(gl,g,m,r,L);groveUniforms1452(gl,L);gl.uniform4fv(L.uSun1434,li.sun||[0,0,0,0]);const W0=[0,0,0];c(L.uCA,li.a||W0);c(L.uCB,li.b||W0);c(L.uCC,li.c||W0);gl.uniform4fv(L.uTree,sk?skState1428().tree:[0,0,0,0]);
   const mc=photoMirrorCull1383;gl.uniform1f(L.uMirror,mc?1:0);gl.uniform1f(L.uWz,mc?akPlane1426:0);
@@ -29761,7 +29764,7 @@ function photoToneTransform(dayFactor){
 }
 let photoToneScratch=null;
 function applyPhotoTone(ctx,s){
-  if(!photoToneOn||arActive)return;
+  if(!photoToneOn||arActive||natActive1507())return;
   const tone=photoToneTransform(clamp(s.twilight,0,1));
   if(Math.abs(tone.gain-1)<1e-4&&Math.abs(tone.offset)<1e-4&&Math.abs(tone.saturate-1)<1e-4)return;
   const canvas=ctx.canvas,cw=canvas.width,ch=canvas.height;
@@ -29927,7 +29930,7 @@ function updateSunsetModeReadout(s){
 /* 掛ける強さ。太陽の高さで決めるので、朝焼けにも同じように効く。
    +14°より高い昼と、-14°より低い夜では0。-4°〜+8°でいちばん強い。 */
 function sunsetModeWeight(s){
-  if(!sunsetModeOn||arActive)return 0;
+  if(!sunsetModeOn||arActive||natActive1507())return 0;
   const alt=(s&&s.sunAltAz&&Number.isFinite(s.sunAltAz.alt))?s.sunAltAz.alt:null;
   if(alt===null)return 0;
   /* 【v942】日没後の裾はつまみで動かす。
@@ -32998,6 +33001,7 @@ function updateGroundBlueMatrix(strength){
 }
 /* 地形を重ねるときに使う filter の文字列。掛けないときは "none"。 */
 function groundToneFilter(dayFactor){
+  if(natActive1507())return `brightness(${natLook1507(state).kl.toFixed(4)})`;   /* 【v1507】道路・橋だけに掛かる */
   if(!photoToneOn||arActive)return "none";
   const weight=clamp(1-clamp(dayFactor,0,1),0,1);
   if(weight<=.001)return "none";
@@ -33025,7 +33029,7 @@ function groundToneFilter(dayFactor){
    青は行列で R・G の輝度が混ざってくるため戻し切れないことがある。そのときは 0 で止める
    （＝これ以上は青を引けない。少し青が残るが、白へ飛ぶよりずっとよい）。 */
 function groundToneCompensateRGB(rgb,dayFactor){
-  if(!photoToneOn||arActive)return rgb;
+  if(!photoToneOn||arActive||natActive1507())return rgb;
   const weight=clamp(1-clamp(dayFactor,0,1),0,1);
   if(weight<=.001)return rgb;   /* 昼は何も掛からない＝そのまま */
   const brightness=1+(groundTone.brightness/100-1)*weight;
@@ -38890,6 +38894,7 @@ function collectPersistedSettings(){
     pltowerPhotoOn:pltowerPhotoOn,   /* 【v1364】 */
     pltowerCleanOn:pltowerCleanOn,   /* 【v1425】 */
     akashiCleanOn:akashiCleanOn,akashiLight1426:akashiLight1426,   /* 【v1426】 */
+    natMode1507:natMode1507,   /* 【v1507】 */
     himejiReal1457:phone1409?himejiRealKeep1458:himejiReal1457,himejiTree1458:himejiTree1458,himejiLight1427:himejiLight1427,   /* 【v1427】 */
     hakuchoLight1431:hakuchoLight1431,khPhone1467:phone1409?khPhone1467:undefined,sunsetLive1491:phone1409?sunsetLiveOn1491:undefined,hojoFlowerPick1470:hojoFlowerPick1470||undefined,   /* 【v1431】【v1467】 */
     snow1452:snow1452,himejiSakura1428:himejiSakura1428,himejiBoat1428:himejiBoat1428,himejiWind1445:himejiWind1445,   /* 【v1428】 */
@@ -39406,6 +39411,7 @@ async function applyPersistedSettingsText(stored){
     hojoFlowerSet1470(s.hojoFlowerPick1470);   /* 【v1470】 */
     sunsetPhoneSet1491(s.sunsetLive1491===true&&!tight1456);   /* 【v1491】 */
     khPhoneSet1467(s.khPhone1467===true&&!tight1456);   /* 【v1467】落ちた後の起動ではOFF */
+    if(["cloud","clear","off"].includes(s.natMode1507))natSet1507(s.natMode1507,true);   /* 【v1507】 */
     himejiRealKeep1458=s.himejiReal1457!==false;himejiReal1457=!phone1409&&himejiRealKeep1458;himejiTree1458=s.himejiTree1458===true;
     himejiLight1427=s.himejiLight1427==="off"||s.himejiLight1427==="season"||HM_PAT1427[s.himejiLight1427]?s.himejiLight1427:"auto";   /* 【v1427】 */
     /* 【v1460】外した模型を出していた設定は、オリジナルへ引き継ぐ */
@@ -53756,6 +53762,7 @@ function drawPhotoInner1323(ctx,s){
     const normalized=clamp((alt+1)/Math.max(1,kind==="sun"?11:13),0,1);
     const recovery=normalized*normalized*(3-2*normalized);
     const blend=(from,to)=>from.map((value,index)=>Math.round(lerp(value,to[index],recovery)));
+    if(kind==="sun"&&natSkyOn1507) return natSunRGB1507(s);
     if(kind==="sun") return blend([224,58,28],[255,242,217]);
     return blend([255,132,54],[244,241,230]);
   }
@@ -53763,7 +53770,7 @@ function drawPhotoInner1323(ctx,s){
   // 天の川・恒星・星座・惑星を含む描画済みの光へ重ねる前景大気ベール。
   // 背景色だけでなく、地表付近を通過する全ての光を暗く暖色へ寄せる。
   function drawForegroundAtmosphericVeil(targetCtx,reflection=false){
-    if(arActive) return;
+    if(arActive||natActive1507()) return;
     const horizonPoint=toXY(s.facingAz,0),lowerPoint=toXY(s.facingAz,reflection?-22:-14);
     if(!horizonPoint||!lowerPoint) return;
     const horizonY=horizonPoint[1];
@@ -53811,9 +53818,10 @@ function drawPhotoInner1323(ctx,s){
     targetCtx.fillStyle=gradient;targetCtx.fillRect(0,topY,W,span);targetCtx.restore();
   }
 
+  const natSkyOn1507=!arActive&&natSky1507(ctx,s,W,H,useDiagonalFisheye?fisheyeRadiusScalePx(W,H,s.focalLength,s.sensor.crop):scale,useDiagonalFisheye);   /* 【v1507】 */
   // 光害の明るさを画面下端ではなく、現在の構図における高度0°の水平線へ固定する。
   // 水平線の上約22°から下約10°までを赤紫寄りにぼかし、後で描く実地形が手前から自然に隠す。
-  if(!arActive&&s.lp.base>0.05){
+  if(!arActive&&!natSkyOn1507&&s.lp.base>0.05){
     const horizonPoint=toXY(s.facingAz,0);
     const upperPoint=toXY(s.facingAz,22);
     const lowerPoint=toXY(s.facingAz,-10);
@@ -53838,7 +53846,7 @@ function drawPhotoInner1323(ctx,s){
 
   // 水平線周辺の大気層。上空の星空には影響させず、水平線直下を少し暗く、
   // 赤橙〜黄色へ寄せる。地形・水面はこの後に描くため、空の大気表現だけが対象になる。
-  if(!arActive){
+  if(!arActive&&!natSkyOn1507){
     const upperPoint=toXY(s.facingAz,7),horizonPoint=toXY(s.facingAz,0),lowerPoint=toXY(s.facingAz,-12);
     if(upperPoint&&horizonPoint&&lowerPoint){
       const topY=Math.min(upperPoint[1],horizonPoint[1]);
@@ -54927,6 +54935,7 @@ function drawPhotoInner1323(ctx,s){
         cloudSeaVisible?`cloud${cloudSeaElevationM}/${cloudSeaOpacity.toFixed(2)}/${cloudSeaWindDeg}/${cloudSeaGapPct}/${cloudSeaDriftStep}`:"cloud-off",
         (worldGridVisible?"g"+worldGridBrightness:"")+(contourLinesVisible?"c":"")+(roadLinesVisible&&osmRoadState.ways?"r"+osmRoadState.ways.length+(minorRoadsVisible?"m":""):"")+(trailLinesVisible&&osmTrailState.ways?"p"+osmTrailState.ways.length+(trailIncludeTrack?"k":""):"")+(railLinesVisible&&osmRailState.ways?"t"+osmRailState.ways.length:"")+(bridgeLinesVisible&&osmBridgeState.ways?"b"+osmBridgeState.ways.length:""),
         localDetailTerrainEnabled?JSON.stringify(localDetailTerrainConfig()):"local-detail-off",
+        rbNow1509()?"rb"+walk3dId1334(rbNow1509())+(walk3dFullOk1353()?"f":""):"",   /* 【v1509】 */
         photoTextureOn?`tex${photoAtlas.version}/${photoTune.day}/${photoTune.night}/${photoTune.haze}/${photoTune.waterDay}-${photoTune.waterNight}${photoWaterOff()?"/nowater":""}`:"tex-off"   /* 【v997】【v998】【v1000】【v1045】 */
       ].join("|");
       /* 【v911】夜は昼用レイヤーを作らない。
@@ -58712,6 +58721,7 @@ function drawPhotoInner1323(ctx,s){
           const CROSS_SLOPE_BASE_M=10;
           /* 1つの断面を、左右の縁と中心の「実寸の3次元ベクトル」で返す。
              ここでは投影も視野の判定もしない。写るかどうかは切り取りが決める。 */
+          const rb1509=rbNow1509(),rbFull1509=!!rb1509&&walk3dFullOk1353()&&walk3dNearCutKm1340()>0;   /* 【v1509】 */
           const sectionAtRaw1330=(eastM,northM,perpEast,perpNorth,halfWidth,isRail=false,isRoad=false)=>{
             if(isRail||isRoad){
               const ll=trainLL(originLat,originLon,eastM,northM),manual=isRail?bridgeHeightRailAt1271(ll[0],ll[1]):bridgeHeightRoadAt1315(ll[0],ll[1],[-perpNorth,perpEast]);
@@ -58726,6 +58736,15 @@ function drawPhotoInner1323(ctx,s){
             if(distanceM>roadRangeM) return null;
             const az=norm360(atan2d(eastM,northM));
             const distanceKm=distanceM/1000;
+            let rbXY=null;   /* 【v1509】 */
+            if(rb1509){
+              const q=trainLL(originLat,originLon,eastM,northM);rbXY=rbXY1509(q[0],q[1]);
+              if(isRail){const H=rb1509.zAt(rbXY[0],rbXY[1]);if(Number.isFinite(H)){
+                if(rbFull1509)return null;
+                const vis=visibleAltAt(az,distanceKm);if(distanceM>=25&&Number.isFinite(vis)&&altFromElevation(H,distanceM)<vis-.15)return null;
+                return {centre:groundVec(eastM,northM,H-.03),left:groundVec(eastM+perpEast*halfWidth,northM+perpNorth*halfWidth,H-.03),right:groundVec(eastM-perpEast*halfWidth,northM-perpNorth*halfWidth,H-.03),distanceM};
+              }}
+            }
             /* 【v879】海の上の道路がギザギザになる件は
                `baseElevationAtDistanceInRow` 側で直した（欠測をまたいだらnull）。
                下の `if(!Number.isFinite(elevation)) return null;` で
@@ -58808,6 +58827,8 @@ function drawPhotoInner1323(ctx,s){
                 elevation=eyeElevationNow+distanceM*distanceM/EARTH_DROP+Math.tan(drawn*D2R)*distanceM;
               }
             }
+            if(rbXY){const q=rb1509.at(rbXY[0],rbXY[1],elevation);if(Math.abs(q-elevation)>.02){elevation=q;crossGrade=0;}
+              if(distanceM<3000){const m=rbXY1509(originLat,originLon);if(rb1509.behind(m[0],m[1],eyeElevationNow,rbXY[0],rbXY[1],elevation))return null;}}   /* 【v1509】踏切 */
             return {
               centre:groundVec(eastM,northM,elevation),
               left:groundVec(eastM+perpEast*halfWidth,northM+perpNorth*halfWidth,elevation+crossGrade*halfWidth),
@@ -58824,7 +58845,7 @@ function drawPhotoInner1323(ctx,s){
             const sig=[grid,eyeElevationNow,footElev,rawFootElev,highDetailOn,roadRangeM,
               typeof bridgeHeightRevision1271!=="undefined"?bridgeHeightRevision1271:null,
               osmRoadState.ways,osmRailState.ways,typeof osmTrailState!=="undefined"?osmTrailState.ways:null,
-              gradeTerrainRevision1302,originLat,originLon,metrePerDegLon];
+              gradeTerrainRevision1302,originLat,originLon,metrePerDegLon,rb1509,rbFull1509];
             const old=slot.sections1330;
             if(!old||old.sig.length!==sig.length||old.sig.some((v,i)=>!Object.is(v,sig[i])))slot.sections1330={sig,map:new Map(),size:0};
             if(slot.sections1330.size>400000)slot.sections1330={sig,map:new Map(),size:0};
@@ -61614,7 +61635,7 @@ function drawPhotoInner1323(ctx,s){
           ctx.filter=groundFilter;
           /* 【v1361】写真の模型が見えている所には、道路・橋の帯を重ねない（模型に本物が写っている） */
           const allow1361=(typeof walk3dNearAllowMask1361==="function")?walk3dNearAllowMask1361(near3d):near3d;
-          redrawStoredRoadOverlay(ctx,dayFactor,allow1361);
+          redrawStoredRoadOverlay(ctx,dayFactor,allow1361);shRoadPaint1508(ctx);   /* 【v1508】 */
           const bs=drawPhoto._near3dBridgeScratch1340||(drawPhoto._near3dBridgeScratch1340=document.createElement("canvas"));
           if(bs.width!==W||bs.height!==H){bs.width=W;bs.height=H;}
           const bc=bs.getContext("2d");bc.setTransform(1,0,0,1,0,0);bc.globalCompositeOperation="source-over";bc.clearRect(0,0,W,H);
@@ -61968,7 +61989,7 @@ function drawPhotoInner1323(ctx,s){
      （全部をパネルへ出したいなら、v907で使った feColorMatrix へ置き換えれば可能） */
   if(!arActive){
     const nightFactor=clamp(1-s.twilight,0,1);
-    const nightBrightnessAlpha=.25*nightFactor;
+    const nightBrightnessAlpha=natActive1507()?0:.25*nightFactor;
     if(nightBrightnessAlpha>0){
       ctx.save();
       ctx.globalCompositeOperation="screen";
@@ -67689,7 +67710,7 @@ function walk3dKey1334(){
   const lat=+el.lat.value,lon=+el.lon.value;
   return [lat.toFixed(4),lon.toFixed(4),walk3dId1334(realTerrainState.rayGrid),
     photoTextureOn?1:0,photoAtlas.version,photoAtlas.key,waterAtlas.version,(typeof worldMapTiles!=="undefined"?worldMapTiles:0),
-    roadLinesVisible?walk3dId1334(osmRoadState.ways):0,railLinesVisible?walk3dId1334(osmRailState.ways):0,trailLinesVisible?walk3dId1334(osmTrailState.ways)+(trailIncludeTrack?"t":""):0,walk3dDetailKey1341()].join("|");
+    roadLinesVisible?walk3dId1334(osmRoadState.ways):0,railLinesVisible?walk3dId1334(osmRailState.ways):0,trailLinesVisible?walk3dId1334(osmTrailState.ways)+(trailIncludeTrack?"t":""):0,walk3dDetailKey1341()].join("|")+(natActive1507()?"|nat":"")+rbSig1509();
 }
 async function walk3dDemTile1334(x,y){
   const st=walk3dState1334(),key=`${x},${y}`;
@@ -68260,15 +68281,16 @@ function khDraw1465(gl,g,mesh,common,dayF,opt){
       const r=c.bearing*D2R,cs=Math.cos(r),sn=Math.sin(r),pr=(c.pitch||0)*D2R,cp=Math.cos(pr),sp=Math.sin(pr);
       const X=rot([cs,-sn,0]),Y=rot([cp*sn,cp*cs,sp]),Z=rot([-sp*sn,-sp*cs,cp]),k=((ps.length-1)/2-i)*M.pd,q=rot([c.x+sn*k,c.y+cs*k,c.z||0]);   /* 短い車両は連結の所を詰める */
       const O=[ox+q[0]*sc,oy+q[1]*sc,alt+q[2]*sc];
-      if(!mir&&typeof seen1410==="function"&&!seen1410(O[0],O[1],O[2]+2,(opt.solid?V.M.hl||14:60)*sc))return;
+      if(!mir&&!opt.list1508&&typeof seen1410==="function"&&!seen1410(O[0],O[1],O[2]+2,(opt.solid?V.M.hl||14:60)*sc))return;
       const front=i===ps.length-1,rear=i===0,hp=front?head:0,tm=rear?tail:0;
-      cars.push({M:V.M,alt:V.alt,O,R:[X[0]*flip,X[1]*flip,X[2]*flip,Y[0]*flip,Y[1]*flip,Y[2]*flip,Z[0],Z[1],Z[2]],sc,win,head:flip>0?[hp,0]:[0,hp],tail:flip>0?[0,tm]:[tm,0],roll:flip*(((slot._runOffsetM||0)/sc/V.M.wr)%(2*Math.PI)),km:base.distanceKm});
+      cars.push({slot,M:V.M,alt:V.alt,O,R:[X[0]*flip,X[1]*flip,X[2]*flip,Y[0]*flip,Y[1]*flip,Y[2]*flip,Z[0],Z[1],Z[2]],sc,win,head:flip>0?[hp,0]:[0,hp],tail:flip>0?[0,tm]:[tm,0],roll:flip*(((slot._runOffsetM||0)/sc/V.M.wr)%(2*Math.PI)),km:base.distanceKm});
     });
   }
+  if(opt.list1508){gl.depthMask(prevDM);return cars;}
   cars.sort((x,y)=>y.km-x.km);
   let cur=null;gl.activeTexture(gl.TEXTURE12);
   const set=c=>{const M=c.M,d=M.dec;if(cur!==M){cur=M;const q=g.kh1466[M.key];gl.bindVertexArray(q.vao);gl.bindTexture(gl.TEXTURE_2D,q.t);gl.uniform1f(L.uUnit,d.unit);gl.uniform3f(L.uBg,M.bc,M.bw,M.wr);gl.uniform1f(L.uGl,M.gl1498||0);}gl.uniform3fv(L.uKo,c.O);gl.uniformMatrix3fv(L.uKr,false,c.R);gl.uniform1f(L.uSc,c.sc);gl.uniform1f(L.uIn,c.win);gl.uniform2fv(L.uHeadE,c.head);gl.uniform2fv(L.uTailE,c.tail);gl.uniform1f(L.uRoll,c.roll);gl.uniform1f(L.uAlt,c.alt);};
-  if(!mir&&!opt.solid&&sa.alt>3){   /* 地面の影（窓の所は光が抜ける）。重なりはステンシルで1回だけ */
+  if(!mir&&!opt.solid&&sa.alt>3&&!(natActive1507()&&!SH1508.err)){   /* 地面の影（窓の所は光が抜ける）。重なりはステンシルで1回だけ */
     const k=.27*clamp((sa.alt-3)/9,0,1)*dayF;gl.uniform4f(L.uFlat,1,k,0,0);
     gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);gl.clearStencil(0);gl.clear(gl.STENCIL_BUFFER_BIT);gl.enable(gl.STENCIL_TEST);gl.stencilFunc(gl.EQUAL,0,0xff);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);
     for(const c of cars){set(c);khElems1496(gl,c.M.dec,c.alt,false);}
@@ -69727,6 +69749,127 @@ function walk3dKmzFree1335(mesh){
   for(const k of ["opaque","clear","glow","lineN","lineG"]){const v=mesh.kmz[k];if(v){gl.deleteVertexArray(v.vao);gl.deleteBuffer(v.vb);}}
   mesh.kmz=null;
 }
+/* 【v1509】線路ぎわの地面。遠くまで描く地面の網は10m間隔なので、線路の帯が列車の高さから外れて、列車が浮いたり埋まったりしていた。
+   列車が走る高さに合わせて、線路に沿った所だけ2m間隔に細かくし、盛土・切通しの形にする。 */
+const RB1509={err:"",n:0,cells:0,ms:0,flat:4.5,far:15,fill:7,cut:8};
+function rbRoutes1509(){
+  const out=[],seen=new Set(),lift=bridgeDeckLiftOn?1:0;if(typeof kmzSlots==="undefined")return out;
+  kmzSlots.forEach((slot,i)=>{
+    const t=slot&&slot.train;if(!t||!Array.isArray(t.path)||t.path.length<2)return;
+    const r=t.run&&t.run.sim&&t.run.sim.route,base=r==="shintetsu"?railSimShintetsuBase:r==="kakogawa"?railSimKakogawaBase:r==="bantan"?railSimBantanBase:null,k=r||"t"+i;
+    if(seen.has(k))return;
+    if(base){seen.add(k);out.push({sig:k+lift,get:()=>{const b=base();return {lat:b.lat,lon:b.lon,z:b.base,h:0,path:b.path};}});return;}
+    if(!Number.isFinite(slot.altitude)||Number.isFinite(slot.scale)&&Math.abs(slot.scale-1)>.01)return;seen.add(k);
+    const p=t.path,a=p[0],e=p[p.length-1];
+    out.push({sig:[k,slot.lat,slot.lon,slot.altitude,slot.heading||0,p.length,a,e].join(","),get:()=>({lat:slot.lat,lon:slot.lon,z:slot.altitude,h:(slot.heading||0)*D2R,path:p})});
+  });
+  return out;
+}
+/* 地面の網を作り直す目印。列車が無いときは空＝今までと同じ */
+function rbSig1509(){
+  const r=rbRoutes1509();if(!r.length||!Array.isArray(osmRailState.ways))return "";
+  return "|rb"+r.map(q=>q.sig).join("/")+":"+walk3dId1334(osmRailState.ways)+":"+walk3dId1334(osmBridgeState.ways)+":"+(railLinesVisible?1:0)+(typeof bridgeHeightRevision1271!=="undefined"?bridgeHeightRevision1271:0);
+}
+/* raw＝もとの地面の高さ。x・y は網の中心からの東・北（m） */
+function rbBuild1509(lat0,lon0,mLat,mLon,S,N,G,raw,eyeUp){
+  RB1509.n=RB1509.cells=0;const routes=rbRoutes1509();if(!routes.length||!Array.isArray(osmRailState.ways))return null;
+  const t0=performance.now(),{flat,far}=RB1509,LIM=S*N-60,B=60,segs=new Map(),kk=(x,y)=>Math.floor(x/B)*100003+Math.floor(y/B);
+  for(const q of routes){
+    const r=q.get(),cs=Math.cos(r.h),sn=Math.sin(r.h);let a=null;
+    for(const p of r.path){
+      const [la,lo]=trainLL(r.lat,r.lon,p[0]*cs+p[1]*sn,-p[0]*sn+p[1]*cs),b=[(lo-lon0)*mLon,(la-lat0)*mLat,r.z+(p[2]||0)];
+      if(a&&Math.max(a[0],b[0])>-LIM&&Math.min(a[0],b[0])<LIM&&Math.max(a[1],b[1])>-LIM&&Math.min(a[1],b[1])<LIM){
+        const s=[a,b],L=Math.hypot(b[0]-a[0],b[1]-a[1]),n=Math.max(1,Math.ceil(L/20)),had=new Set();
+        for(let i=0;i<=n;i++)for(let dx=-1;dx<=1;dx++)for(let dy=-1;dy<=1;dy++){const k=kk(a[0]+(b[0]-a[0])*i/n+dx*B,a[1]+(b[1]-a[1])*i/n+dy*B);if(had.has(k))continue;had.add(k);let l=segs.get(k);if(!l)segs.set(k,l=[]);l.push(s);}
+      }
+      a=b;
+    }
+  }
+  if(!segs.size)return null;
+  const railZ=(x,y)=>{let bd=12,z=NaN;for(const [a,b] of segs.get(kk(x,y))||[]){const dx=b[0]-a[0],dy=b[1]-a[1],l=dx*dx+dy*dy;if(l<1e-6)continue;const u=clamp(((x-a[0])*dx+(y-a[1])*dy)/l,0,1),d=Math.hypot(a[0]+dx*u-x,a[1]+dy*u-y);if(d<bd){bd=d;z=a[2]+(b[2]-a[2])*u;}}return z;};
+  /* 橋の上は橋の絵にまかせる */
+  const br=[];for(const w of osmBridgeState.ways||[])if(w&&w.kind==="rail"&&Array.isArray(w.points))for(let i=1;i<w.points.length;i++){const a=w.points[i-1],b=w.points[i],s=[(a[1]-lon0)*mLon,(a[0]-lat0)*mLat,(b[1]-lon0)*mLon,(b[0]-lat0)*mLat];if(Math.min(Math.hypot(s[0],s[1]),Math.hypot(s[2],s[3]))<LIM)br.push(s);}
+  const onBridge=(x,y)=>br.some(s=>{const dx=s[2]-s[0],dy=s[3]-s[1],l=dx*dx+dy*dy||1,u=((x-s[0])*dx+(y-s[1])*dy)/l;return u>=0&&u<=1&&Math.hypot(s[0]+dx*u-x,s[1]+dy*u-y)<3;});
+  /* 線路に沿った点。[x,y,列車の高さ,進む向きx,y,勾配,帯の半分の幅,通しの距離]。途切れる所で区切る */
+  const P=[],runs=[];let ways=osmRailState.ways;try{ways=ways.flatMap(bantanTunnelSurfacePieces);}catch(e){}
+  for(const w of ways){
+    const pts=w&&w.points;if(!Array.isArray(pts)||pts.length<2)continue;const half=Math.max(.5,(+w.widthM||4.2)/2);let run=null,tr=0;
+    const cut=()=>{if(run&&run.length>1)runs.push(run);else if(run&&run.length)P.pop();run=null;};
+    for(let i=1;i<pts.length;i++){
+      const ax=(pts[i-1][1]-lon0)*mLon,ay=(pts[i-1][0]-lat0)*mLat,bx=(pts[i][1]-lon0)*mLon,by=(pts[i][0]-lat0)*mLat,L=Math.hypot(bx-ax,by-ay);if(!(L>.01))continue;
+      const n=Math.max(1,Math.ceil(L/2.5)),ux=(bx-ax)/L,uy=(by-ay)/L;
+      for(let s=run||i===1?(i>1?1:0):0;s<=n;s++){
+        const x=ax+(bx-ax)*s/n,y=ay+(by-ay)*s/n;if(Math.abs(x)>LIM||Math.abs(y)>LIM||Math.hypot(x,y)>LIM){cut();continue;}
+        const z=railZ(x,y),g=raw(x,y);
+        if(!Number.isFinite(z)||!Number.isFinite(g)||z-g>RB1509.fill||g-z>RB1509.cut||onBridge(x,y)||Number.isFinite(bridgeHeightRailAt1271(lat0+y/mLat,lon0+x/mLon))){cut();continue;}
+        const k=P.length;P.push([x,y,z,ux,uy,0,half,tr+L*s/n]);(run||(run=[])).push(k);
+      }
+      tr+=L;
+    }
+    cut();
+  }
+  if(!P.length||!runs.length)return null;
+  for(const r of runs)for(let j=0;j<r.length;j++){const a=P[r[Math.max(0,j-1)]],b=P[r[Math.min(r.length-1,j+1)]],q=P[r[j]],L=Math.hypot(b[0]-a[0],b[1]-a[1]);if(L>.01){q[5]=(b[2]-a[2])/L;q[3]=(b[0]-a[0])/L;q[4]=(b[1]-a[1])/L;}}
+  const cells=new Map();
+  for(let k=0;k<P.length;k++){const fx=P[k][0]/S+N,fy=P[k][1]/S+N,q=(far+2)/S;for(let iy=Math.floor(fy-q);iy<=fy+q;iy++)for(let ix=Math.floor(fx-q);ix<=fx+q;ix++){if(ix<0||iy<0||ix>=G-1||iy>=G-1)continue;const c=iy*G+ix;let l=cells.get(c);if(!l)cells.set(c,l=[]);l.push(k);}}
+  /* いちばん近い線路までの距離と、そこの高さ */
+  const hit=(x,y)=>{const l=cells.get(Math.floor(y/S+N)*G+Math.floor(x/S+N));if(!l)return null;let d=1e9,z=0;
+    for(const k of l){const p=P[k],dx=x-p[0],dy=y-p[1],al=dx*p[3]+dy*p[4],c=clamp(al,-1.3,1.3),e=Math.hypot(dx*p[4]-dy*p[3],al-c);if(e<d-1e-6){d=e;z=p[2]+p[5]*c;}}
+    return d<=far?[d,z]:null;};
+  const g0=raw(0,0),low=eyeUp<3&&Number.isFinite(g0);   /* 線路ぎわに立つとき、盛土で目が埋まらないように */
+  const at=(x,y,z)=>{
+    if(!Number.isFinite(z))return z;const h=hit(x,y);if(!h)return z;const [d,H]=h,o=Math.max(0,d-flat)/1.5,k=clamp((far-d)/5,0,1),b=H-.2;
+    let q=z+(clamp(z,b-o,b+o)-z)*k*k*(3-2*k);
+    if(low&&q>z){const r=Math.hypot(x,y);if(r<12)q=Math.max(z,Math.min(q,g0+.9+Math.max(0,r-3)*.6));}
+    return q;};
+  /* 盛土で高くなった升目。本体が2Dで描く道路が、盛土の向こうから透けないように調べる */
+  const up=new Map();for(const c of cells.keys()){const ix=c%G,iy=(c-ix)/G;let m=0;for(let j=0;j<=2;j++)for(let i=0;i<=2;i++){const x=(ix-N+i/2)*S,y=(iy-N+j/2)*S,z=raw(x,y),q=at(x,y,z);if(q-z>m)m=q-z;}if(m>.25)up.set(c,m);}
+  const behind=(ex,ey,ez,x,y,z)=>{
+    if(!up.size)return false;const D=Math.hypot(x-ex,y-ey),L=Math.min(D-5,700);if(!(L>2))return false;const ux=(x-ex)/D,uy=(y-ey)/D,t=(z-ez)/D;
+    for(let d=2;d<L;d+=2.5){const X=ex+ux*d,Y=ey+uy*d;if(!up.has(Math.floor(Y/S+N)*G+Math.floor(X/S+N)))continue;const g=raw(X,Y);if(Number.isFinite(g)&&at(X,Y,g)>ez+t*d+.12)return true;}
+    return false;};
+  const zAt=(x,y)=>{const h=hit(x,y);return h&&h[0]<=2.6?h[1]:NaN;};
+  /* 帯（道床）と枕木 */
+  const V=[],I=[],TV=[],TI=[];
+  if(railLinesVisible)for(const r of runs){
+    let o=V.length/3;
+    r.forEach((k,j)=>{const p=P[k],nx=-p[4]*p[6],ny=p[3]*p[6];V.push(p[0]+nx,p[1]+ny,p[2]-.03,p[0]-nx,p[1]-ny,p[2]-.03);if(j){const a=o+(j-1)*2;I.push(a,a+1,a+3,a,a+3,a+2);}
+      if(j){const q=P[r[j-1]],D=p[7]-q[7];for(let t=Math.ceil(q[7]/2)*2;t<p[7]&&D>.01;t+=2){const u=(t-q[7])/D,x=q[0]+(p[0]-q[0])*u,y=q[1]+(p[1]-q[1])*u,z=q[2]+(p[2]-q[2])*u-.015,b=TV.length/3,w=.12;
+        for(const [s,e] of [[1,-w],[-1,-w],[-1,w],[1,w]])TV.push(x+nx*s+p[3]*e,y+ny*s+p[4]*e,z);TI.push(b,b+1,b+2,b,b+2,b+3);}}});
+  }
+  RB1509.n=P.length;RB1509.cells=cells.size;RB1509.ms=performance.now()-t0;
+  return {cells,at,zAt,behind,band:{v:new Float32Array(V),idx:new Uint32Array(I)},ties:{v:new Float32Array(TV),idx:new Uint32Array(TI)}};
+}
+/* 10mの升目のうち線路ぎわだけを、2mの升目に入れ替える。升目の縁は元の高さのままなので、すき間はできない */
+function rbPatch1509(rb,v,idx,S,N,G){
+  const K=5,keep=[],add=[];for(let i=0;i<idx.length;i+=6){if(rb.cells.has(idx[i]))add.push(idx[i]);else for(let j=0;j<6;j++)keep.push(idx[i+j]);}
+  if(!add.length)return {v,idx,fine:null};
+  const n0=v.length/5,M=(K+1)*(K+1),o=new Float32Array(v.length+add.length*M*5),st=new Uint8Array(add.length*M);o.set(v);let q=n0;
+  for(const c of add){
+    const ix=c%G,iy=(c-ix)/G,A=[c,c+1,c+G,c+G+1],s=q;
+    for(let b=0;b<=K;b++)for(let a=0;a<=K;a++){
+      const u=a/K,w=b/K,m=[(1-u)*(1-w),u*(1-w),(1-u)*w,u*w],e=q*5,f=j=>v[A[0]*5+j]*m[0]+v[A[1]*5+j]*m[1]+v[A[2]*5+j]*m[2]+v[A[3]*5+j]*m[3];
+      const x=(ix-N+u)*S,y=(iy-N+w)*S,z=f(2),edge=(a===0||a===K||b===0||b===K)&&!rbInner1509(rb,c,G,a,b,K),z2=edge?z:rb.at(x,y,z);
+      o[e]=x;o[e+1]=y;o[e+2]=z2;o[e+3]=f(3);o[e+4]=f(4);st[q-n0]=Math.abs(z2-z)>.03?1:0;q++;
+    }
+    for(let b=0;b<K;b++)for(let a=0;a<K;a++){const i=s+b*(K+1)+a,j=i+1,k=i+K+1,l=k+1;keep.push(i,j,l,i,l,k);}
+  }
+  return {v:o,idx:keep,fine:{n0,st}};
+}
+/* 升目の縁の点が、となりの升目も細かくする所か（外との境目だけ元の高さにする） */
+function rbInner1509(rb,c,G,a,b,K){
+  const xs=a===0?[-1,0]:a===K?[0,1]:[0],ys=b===0?[-1,0]:b===K?[0,1]:[0];for(const y of ys)for(const x of xs)if(!rb.cells.has(c+y*G+x))return false;return true;
+}
+function rbDraw1509(gl,g,mesh,common,day){
+  if(!mesh.bandVao)return;const LL=g.line.L;gl.useProgram(g.line.p);common(LL);photoClip1382(gl,g,LL);
+  gl.enable(gl.DEPTH_TEST);gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);gl.enable(gl.STENCIL_TEST);gl.stencilOp(gl.KEEP,gl.KEEP,gl.INCR);
+  const draw=(v,part,a,range)=>{if(!v)return;gl.clear(gl.STENCIL_BUFFER_BIT);gl.stencilFunc(gl.EQUAL,0,0xff);const c=overlayPartRGB("rail",part,day);gl.uniform1f(LL.uRange,range);gl.uniform4f(LL.uColor,c[0]/255,c[1]/255,c[2]/255,clamp(a*overlayAlphaScale("rail",day),0,1));gl.bindVertexArray(v.vao);gl.drawElements(gl.TRIANGLES,v.count,gl.UNSIGNED_INT,0);};
+  draw(mesh.bandVao,"main",lerp(.66,.88,day),OSM_ROAD_RADIUS_KM*1000);draw(mesh.tieVao,"tie",lerp(.5,.75,day),260);
+  gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.depthMask(true);gl.bindVertexArray(null);
+}
+/* 本体が2Dで描く道路・線路から見た、線路ぎわの地面 */
+function rbNow1509(){const m=walk3dState1334().mesh;return m&&!m.dead1392&&m.rb1509||null;}
+function rbXY1509(lat,lon){const m=walk3dState1334().mesh;return [(lon-m.lon0)*m.mLon,(lat-m.lat0)*m.mLat];}
 async function walk3dPrepare1334(){
   const st=walk3dState1334();
   const grid=realTerrainState.rayGrid;
@@ -69807,23 +69950,26 @@ async function walk3dPrepare1334(){
     const ix=Math.floor(fx),iy=Math.floor(fy),u=fx-ix,v=fy-iy,k=iy*G+ix,zz=near.z;
     return zz[k]*(1-u)*(1-v)+zz[k+1]*u*(1-v)+zz[k+G]*(1-u)*v+zz[k+G+1]*u*v;
   };
+  let rb1509=null;try{if(near)rb1509=rbBuild1509(lat0,lon0,mLat,mLon,S,N,G,groundAt,eyeHeightAboveGroundM());}catch(e){rb1509=null;RB1509.err=String(e&&e.message||e);console.warn("[rb1509]",e);}   /* 【v1509】線路ぎわの地面 */
+  const groundBed1509=rb1509?(x,y)=>rb1509.at(x,y,groundAt(x,y)):groundAt;
   /* 網：近く（10m格子）と遠く（方位ごとの列を距離の順に縫い合わせる） */
   const nearMesh=await(async()=>{   /* 【v1455】細切れ */
     if(!near)return null;
-    const v=new Float32Array(G*G*5),zz=near.z;
+    let v=new Float32Array(G*G*5),fine1509=null;const zz=near.z;
     for(let iy=0;iy<G;iy++){if(iy%20===0){const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return null;}}for(let ix=0;ix<G;ix++){
       const k=iy*G+ix,o=k*5;v[o]=(ix-N)*S;v[o+1]=(iy-N)*S;v[o+2]=zz[k];v[o+3]=near.w[k];
       let sl=0;if(ix>0&&ix<G-1&&iy>0&&iy<G-1)sl=Math.max(Math.abs(zz[k+1]-zz[k-1]),Math.abs(zz[k+G]-zz[k-G]))/(2*S);
       v[o+4]=sl>.35?1:0;
     }}
-    const idx=[],inside=(ix,iy)=>Math.hypot((ix-N)*S,(iy-N)*S)<=WALK3D_NEAR_R1334;
+    let idx=[];const inside=(ix,iy)=>Math.hypot((ix-N)*S,(iy-N)*S)<=WALK3D_NEAR_R1334;
     for(let iy=0;iy<G-1;iy++){if(iy%20===0){const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return null;}}for(let ix=0;ix<G-1;ix++){
       if(!inside(ix,iy)||!inside(ix+1,iy)||!inside(ix,iy+1)||!inside(ix+1,iy+1))continue;
       const a=iy*G+ix,b=a+1,c=a+G,d=c+1;idx.push(a,b,d,a,d,c);
     }}
     {const b=walk3dBreath1381();if(b){await b;if(st.building!==key)return null;}}
-    if(phone1409&&photoAtlasOn1410){const q=nearBlocks1410(v,idx);return {v,idx:q.idx,blocks:q.list};}   /* 【v1410】 */
-    return {v,idx:new Uint32Array(idx)};
+    if(rb1509)({v,idx,fine:fine1509}=rbPatch1509(rb1509,v,idx,S,N,G));   /* 【v1509】 */
+    if(phone1409&&photoAtlasOn1410){const q=nearBlocks1410(v,idx);return {v,idx:q.idx,blocks:q.list,fine1509};}   /* 【v1410】 */
+    return {v,idx:new Uint32Array(idx),fine1509};
   })();
   await walk3dBreath1381();if(st.building!==key)return;
   const detailMesh=(()=>{
@@ -69834,7 +69980,7 @@ async function walk3dPrepare1334(){
       const x=ldcx+(ix-M)*step,y=ldcy+(iy-M)*step,k=iy*GG+ix;
       const l=ldAt(x,y),d=demAt0(x,y);
       if(!l||!Number.isFinite(d))continue;
-      zz[k]=lerp(d,l.e,l.b);ok[k]=1;
+      zz[k]=lerp(d,l.e,l.b);if(rb1509)zz[k]=rb1509.at(x,y,zz[k]);ok[k]=1;
       const o=k*5;v[o]=x;v[o+1]=y;v[o+2]=zz[k];v[o+3]=0;
     }
     for(let iy=1;iy<GG-1;iy++)for(let ix=1;ix<GG-1;ix++){
@@ -69879,7 +70025,7 @@ async function walk3dPrepare1334(){
     return {v,idx:new Uint32Array(idx)};
   })();
   if(st.building!==key)return;await walk3dBreath1381();if(st.building!==key)return;
-  const lines=async ways=>{
+  const lines=async(ways,rail1509=false)=>{
     const verts=[],idx=[];
     if(!near||!Array.isArray(ways))return {v:new Float32Array(0),idx:new Uint32Array(0)};
     for(const way of ways){
@@ -69894,28 +70040,29 @@ async function walk3dPrepare1334(){
             const p0=seg[Math.max(0,j-1)],p1=seg[Math.min(seg.length-1,j+1)];
             let ux=p1[0]-p0[0],uy=p1[1]-p0[1];const L=Math.hypot(ux,uy)||1;ux/=L;uy/=L;
             const nx=-uy*half,ny=ux*half,x=seg[j][0],y=seg[j][1];
-            const za=groundAt(x+nx,y+ny),zb=groundAt(x-nx,y-ny);
+            const za=groundBed1509(x+nx,y+ny),zb=groundBed1509(x-nx,y-ny);
             verts.push(x+nx,y+ny,(Number.isFinite(za)?za:0)+.15,x-nx,y-ny,(Number.isFinite(zb)?zb:0)+.15);
             if(j>0){const a=base+(j-1)*2;idx.push(a,a+1,a+3,a,a+3,a+2);}
           }
         }
         seg=[];
       };
+      const put1509=(x,y)=>{seg.push([x,y]);if(rail1509&&rb1509&&Number.isFinite(rb1509.zAt(x,y))){if(seg.length>1)flush();seg=[[x,y]];}};   /* 【v1509】列車の高さで描く所は別に作る */
       let prev=null;
       for(const p of pts){
         if(!Array.isArray(p)||!Number.isFinite(p[0])||!Number.isFinite(p[1])){flush();prev=null;continue;}
         const x=(p[1]-lon0)*mLon,y=(p[0]-lat0)*mLat;
         if(Math.hypot(x,y)>WALK3D_NEAR_R1334-10){flush();prev=null;continue;}
         if(prev){const L=Math.hypot(x-prev[0],y-prev[1]),n=Math.max(1,Math.ceil(L/4));
-          for(let s=1;s<n;s++)seg.push([prev[0]+(x-prev[0])*s/n,prev[1]+(y-prev[1])*s/n]);}
-        seg.push([x,y]);prev=[x,y];
+          for(let s=1;s<n;s++)put1509(prev[0]+(x-prev[0])*s/n,prev[1]+(y-prev[1])*s/n);}
+        put1509(x,y);prev=[x,y];
       }
       flush();
     }
     return {v:new Float32Array(verts),idx:new Uint32Array(idx)};
   };
   const roads=await lines(roadLinesVisible?osmRoadState.ways:null);
-  const rails=await lines(railLinesVisible?osmRailState.ways:null);
+  const rails=await lines(railLinesVisible?osmRailState.ways:null,true);
   /* 【v1381】登山道（細いので幅は2.4m以上にする） */
   const trails=await lines(trailLinesVisible&&Array.isArray(osmTrailState.ways)?(osmTrailState.ways.filter(w=>w&&(trailIncludeTrack||!w.track)).map(w=>({points:w.points,widthM:Math.max(2.4,+w.widthM||0)}))):null);
   await walk3dBreath1381();
@@ -69928,14 +70075,16 @@ async function walk3dPrepare1334(){
     if(!m.dead1392){(m.photo||[]).forEach((p,i)=>{if(p&&p.src&&live.has(p.src)&&!same1447.has(p.src)){same1447.set(p.src,p.t);m.photo[i]=null;}});
       if(m.water&&m.water.src&&live.has(m.water.src)){same1447.set(m.water.src,m.water.t);m.water=null;}}
     walk3dFreeMesh1334(m);}
+  const natN1507=natActive1507();
   const vao=(prog,m,stride)=>{
     const a=gl.createVertexArray();gl.bindVertexArray(a);
     const vb=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,vb);gl.bufferData(gl.ARRAY_BUFFER,m.v,gl.STATIC_DRAW);
     const at=(name,size,off)=>{const l=gl.getAttribLocation(prog.p,name);if(l<0)return;gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,size,gl.FLOAT,false,stride*4,off*4);};
     at("aPos",3,0);if(stride>=5){at("aWater",1,3);at("aSteep",1,4);}
+    let nb1507=null;if(natN1507&&stride===5){nb1507=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,nb1507);gl.bufferData(gl.ARRAY_BUFFER,natNormals1507(m,m===nearMesh?groundAt:null,groundBed1509),gl.STATIC_DRAW);gl.enableVertexAttribArray(7);gl.vertexAttribPointer(7,3,gl.SHORT,true,8,0);}   /* 【v1507】面の向き */
     const ib=gl.createBuffer();gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,m.idx,gl.STATIC_DRAW);
     gl.bindVertexArray(null);
-    return {vao:a,vb,ib,count:m.idx.length};
+    return {vao:a,vb,ib,nb1507,count:m.idx.length};
   };
   const tex=(src,rg)=>{
     const had=pick1447(src);if(had)return had;
@@ -69968,9 +70117,10 @@ async function walk3dPrepare1334(){
   st.mesh={key,lat0,lon0,mLat,mLon,near,groundAt,
     nearVao:nearMesh?vao(g.terrain,nearMesh,5):null,blocks1410:nearMesh&&nearMesh.blocks||null,detailVao:detailMesh?vao(g.terrain,detailMesh,5):null,rayVao:vao(g.terrain,rayMesh,5),
     roadVao:roads.idx.length?vao(g.line,roads,3):null,railVao:rails.idx.length?vao(g.line,rails,3):null,trailVao:trails.idx.length?vao(g.line,trails,3):null,
+    rb1509,bandVao:rb1509&&rb1509.band.idx.length?vao(g.line,rb1509.band,3):null,tieVao:rb1509&&rb1509.ties.idx.length?vao(g.line,rb1509.ties,3):null,
     photo,water,wide,merc0,mpt,o16:o16?o16.slice():null,photoVer:photoAtlas.version,tune:{day:photoTune.day,night:photoTune.night,haze:photoTune.haze,hazeRgb:photoTune.hazeRgb.slice()},
     counts:{detail:detailMesh?detailMesh.idx.length/3:0,near:nearMesh?nearMesh.idx.length/3:0,ray:rayMesh.idx.length/3,roads:roads.idx.length/3,rails:rails.idx.length/3},
-    kmz:null,kmzKey:"",bridge:null,bridgeSig:"",detailKey:walk3dDetailKey1341()};
+    natZ1507:near?near.z.reduce((a,v)=>{if(v<a[0])a[0]=v;if(v>a[1])a[1]=v;return a;},[0,1]):null,kmz:null,kmzKey:"",bridge:null,bridgeSig:"",detailKey:walk3dDetailKey1341()};
   /* 【v1335】KMZ模型 */
   if(miss1456.size){st.mesh.part1456=1;KEEP1456.late++;keepLater1456(st.mesh,miss1456);}   /* 【v1456】 */
   try{walk3dBridgeSync1339(st.mesh);}catch(e){st.lastError="橋: "+String(e&&e.message||e);}
@@ -69984,7 +70134,7 @@ async function walk3dPrepare1334(){
 function walk3dFreeMesh1334(m){
   m.dead1392=true;   /* 【v1392】控えている側に、使えなくなったことを伝える */
   const st=walk3dState1334();if(!st.gl)return;const gl=st.gl;
-  for(const k of ["nearVao","detailVao","rayVao","roadVao","railVao","trailVao","fujiVao"])if(m[k]){gl.deleteVertexArray(m[k].vao);gl.deleteBuffer(m[k].vb);gl.deleteBuffer(m[k].ib);}
+  for(const k of ["nearVao","detailVao","rayVao","roadVao","railVao","trailVao","bandVao","tieVao","fujiVao"])if(m[k]){gl.deleteVertexArray(m[k].vao);gl.deleteBuffer(m[k].vb);gl.deleteBuffer(m[k].ib);if(m[k].nb1507)gl.deleteBuffer(m[k].nb1507);}
   for(const p of m.photo||[])if(p)gl.deleteTexture(p.t);
   if(m.water)gl.deleteTexture(m.water.t);
   if(m.wide)for(const w of m.wide)if(w)gl.deleteTexture(w.t);
@@ -70009,8 +70159,9 @@ vec3 tone(vec3 c){
   c=clamp(uFM*c+uFOff,0.0,1.0);c=clamp(uSatM*c,0.0,1.0);c=clamp(c*uBri,0.0,1.0);c=clamp((c-0.5)*uCon+0.5,0.0,1.0);
   return c;
 }
-uniform vec4 uScr;uniform float uPOn;uniform mat3 uPSatM;uniform float uPBri;uniform float uPCon;
+uniform vec4 uScr;uniform float uPOn;uniform mat3 uPSatM;uniform float uPBri;uniform float uPCon;uniform vec4 uNatK;vec3 n7Shade=vec3(1.0);
 vec3 post(vec3 c){
+  if(uNatK.w>0.5)return 1.0-(1.0-clamp(c*uNatK.rgb*n7Shade,0.0,1.0))*(1.0-(uNatK.w-1.0)*vec3(0.050,0.064,0.088));   /* 【v1507】 */
   c=c+uScr.a*uScr.rgb*(1.0-c);
   if(uPOn<0.5)return c;
   c=clamp(uPSatM*c,0.0,1.0);c=clamp(c*uPBri,0.0,1.0);c=clamp((c-0.5)*uPCon+0.5,0.0,1.0);
@@ -70416,9 +70567,9 @@ void main(){
 precision highp float;
 in vec3 aPos;
 ${COMMON}
-out float vW;out float vD;out vec2 vPX;
+out float vW;out float vD;out vec2 vPX;out highp vec3 n7S;
 void main(){
-  vPX=aPos.xy;
+  vPX=aPos.xy;n7S=vec3(aPos.xy,aPos.z-dot(aPos.xy,aPos.xy)/(2.0*REFF));
   vec3 r=geoRel(aPos);float dM=length(r.xy);
   vec3 q=vec3(r.xy,r.z-dM*dM/(2.0*REFF));
   gl_Position=uVP*vec4(q,1.0);
@@ -70428,7 +70579,8 @@ void main(){
 precision highp float;
 in float vW;in float vD;
 ${COMMON}
-uniform vec4 uColor;uniform float uRange;
+uniform vec4 uColor;uniform float uRange;in highp vec3 n7S;uniform float n7Ov;uniform vec3 n7Sh;
+${NAT_SHT1508}${NAT_SHA1508}
 out vec4 o;
 in vec2 vPX;
 uniform float uPMOn;uniform vec4 uPM[8];uniform highp sampler2D uPMTex[8];
@@ -70440,6 +70592,7 @@ void main(){
   gl_FragDepth=log2(1.0+max(vW,0.0))/log2(1.0+uFar);
   float fade=pow(clamp(1.0-vD/uRange,0.0,1.0),1.2);
   if(fade*uColor.a<0.012)discard;
+  if(uNatK.w>0.5){vec3 u=vec3(0.0,0.0,1.0);n7Shade=mix(n7Sh,vec3(1.0),n7sh(n7S,u)*n7mod(n7S,u));if(n7Ov>0.5){o=vec4(0.0,0.0,0.0,(1.0-n7Shade.x)*min(1.0,fade*1.15));return;}}
   o=vec4(post(tone(uColor.rgb)),uColor.a*fade);
 }`;
   const SVS=`#version 300 es
@@ -70461,7 +70614,7 @@ precision highp float;
 in float aE;in float aN;in float aA;in vec2 aUV;
 ${COMMON}
 uniform vec4 uPOff;uniform float uMirror;uniform float uWz;out float vUp;out vec3 vOg;
-out vec2 vUV;out float vW;out float vHaze;out float vRelief;
+out vec2 vUV;out float vW;out float vHaze;out float vRelief;out highp vec3 n7S;
 void main(){
   vec3 P=vec3(uPOff.x+aE*uPOff.z,uPOff.y+aN*uPOff.z,uPOff.w+aA*0.01);vOg=vec3(aE*uPOff.z,aN*uPOff.z,P.z);
   vec3 r=geoRel(P);float dM=length(r.xy);float drop=dM*dM/(2.0*REFF);
@@ -70471,16 +70624,20 @@ void main(){
   float d=dM/1000.0;vHaze=(d>1.0)?clamp(1.0-exp(-(d-1.0)/16.0),0.0,1.0):0.0;
   float alt=degrees(atan(r.z-drop,max(dM,1.0)));vRelief=clamp((alt+8.0)/24.0,0.0,1.0);
   vUV=aUV;
+  n7S=vec3(P.xy,P.z-dot(P.xy,P.xy)/(2.0*REFF));
 }`;
   const PFS=`#version 300 es
 precision highp float;
-in vec2 vUV;in float vW;in float vHaze;in float vRelief;
+in vec2 vUV;in float vW;in float vHaze;in float vRelief;in highp vec3 n7S;
 ${COMMON}
+uniform vec3 n7Sh;
+${NAT_SHT1508}
 uniform sampler2D uPTex;uniform float uDay;uniform vec3 uTexHaze;uniform float uTexGain;uniform float uTexNight;uniform float uTexHazeK;uniform float uMirror;uniform float uRock1437;in float vUp;/*OG<*/in vec3 vOg;uniform sampler2D uWet;uniform vec4 uWetA;/*>OG*/
 layout(location=0) out vec4 o;layout(location=1) out vec4 o1;
 void main(){
   if(vUp<0.0)discard;o1=vec4(0.0);
   gl_FragDepth=log2(1.0+max(vW,0.0))/log2(1.0+uFar);
+  {vec3 u=cross(dFdx(n7S),dFdy(n7S));float k=smoothstep(0.55,0.80,abs(u.z)/max(length(u),1.0e-12));if(n7C>0.5&&k>0.0)n7Shade=mix(vec3(1.0),n7Sh,k*(1.0-n7mod(n7S,vec3(0.0,0.0,1.0))));}
   vec3 s=texture(uPTex,vUV).rgb;
   /*OG<*/if(uWetA.w>0.5){   // 【v1440】水ぎわの岩はぬれて濃く、水の底は岩肌が見える明るさに
     vec2 wu=(vOg.xy-uWetA.xy)/uWetA.z;
@@ -70525,7 +70682,7 @@ void main(){
     for(let i=0;i<nu;i++){const u=gl.getActiveUniform(p,i);L[u.name]=gl.getUniformLocation(p,u.name);}
     return {p,L};
   };
-  const progs={gl,canvas,terrain:program(TVS,TFS),line:program(LVS,LFS),sky:program(SVS,SFS),kmz:program(KVS,KFS),kline:program(KLVS,KFS),bridge:program(BVS,BFS),photo:program(PVS,PFS),lamp1425:program(GVS1425,GFS1425),make1426:{program,PVS,PFS:PFS.replace(/\/\*OG<\*\/[\s\S]*?\/\*>OG\*\//g,""),COMMON}};
+  const progs={gl,canvas,terrain:program(TVS,TFS),line:program(LVS,LFS),sky:program(SVS,SFS),kmz:program(KVS,KFS),kline:program(KLVS,KFS),bridge:program(BVS,BFS),photo:program(PVS,PFS),lamp1425:program(GVS1425,GFS1425),make1426:{program,TVS,TFS,PVS,PFS:PFS.replace(/\/\*OG<\*\/[\s\S]*?\/\*>OG\*\//g,""),COMMON}};
   const b=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);
   const quad=prog=>{const v=gl.createVertexArray();gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);
     const l=gl.getAttribLocation(prog.p,"aPos");gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);return v;};
@@ -70543,6 +70700,7 @@ function walk3dSatMat1334(s){
   return new Float32Array([m[0],m[3],m[6], m[1],m[4],m[7], m[2],m[5],m[8]]);
 }
 function walk3dGroundTone1334(filter){
+  if(natActive1507())return {on:false};
   const f=String(filter||"none");
   if(f==="none"||!f)return {on:false};
   const num=(name,def)=>{const m=f.match(new RegExp(name+"\\(([-0-9.]+)\\)"));return m?+m[1]:def;};
@@ -70556,7 +70714,7 @@ function walk3dGroundTone1334(filter){
     FOFF:new Float32Array([mat[4],mat[9],mat[14]]),SATM:walk3dSatMat1334(num("saturate",1)),bri:num("brightness",1),con:num("contrast",1)};
 }
 function walk3dPhotoTone1334(s){
-  if(!photoToneOn||arActive)return {on:false};
+  if(!photoToneOn||arActive||natActive1507())return {on:false};
   const tone=photoToneTransform(clamp(s.twilight,0,1));
   if(Math.abs(tone.gain-1)<1e-4&&Math.abs(tone.offset)<1e-4&&Math.abs(tone.saturate-1)<1e-4)return {on:false};
   const contrastCss=1-2*tone.offset;
@@ -70886,6 +71044,335 @@ function fishDraw1439(near,o,s=state){
     return near?null:walk3dNote1334("例外");
   }finally{st.drawing=false;try{gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.depthMask(true);gl.colorMask(true,true,true,true);}catch(e){}}
 }
+/* ═════ 【v1507】自然な光 ═════
+   「列車の街」の空・太陽と月の光・山の影・霞みを、衛星写真を貼っていないときの景色に使う。
+   ・使っている間は、設定→開発者の空・地面・明るさ・夕焼けの調整を掛けない（設定の値はそのまま残る）。
+   ・地形は専用のシェーダーで描く。切のとき・衛星写真のときは、今までの描き方をそのまま通る。
+   ・影は太陽（沈んだあとは月）から見た奥行きの絵2枚（足元±3.3km／遠く±32km）から求める。 */
+const NAT1507={
+  PAL:[[-18,"#040818","#101830",[1,.5,.25],0,[.043,.053,.083],[.024,.027,.039],1,1800,[0,0,0]],
+  [-13,"#070e26","#1c274a",[1,.5,.25],0,[.055,.067,.105],[.029,.033,.047],1,1800,[.030,.016,.012]],
+  [-8,"#121e48","#444f7c",[1,.5,.25],0,[.098,.112,.172],[.052,.057,.078],1,2300,[.36,.12,.03]],
+  [-4,"#223a78","#7c84a8",[1,.45,.22],0,[.175,.180,.250],[.098,.095,.112],.9,2800,[.88,.29,.04]],
+  [0,"#365a9c","#aca9b8",[1,.47,.20],.55,[.285,.280,.360],[.165,.148,.158],.72,3300,[.95,.36,.06]],
+  [5,"#4a72b2","#d9c3bb",[1,.58,.29],2.1,[.345,.345,.430],[.190,.166,.160],.45,3300,[.66,.29,.06]],
+  [12,"#4b86c8","#dfd3c8",[1,.78,.52],1.95,[.365,.390,.480],[.200,.185,.165],.08,2000,[.14,.08,.03]],
+  [24,"#4183cc","#cfdce6",[1,.90,.75],1.9,[.400,.450,.545],[.230,.225,.200],0,2300,[0,0,0]],
+  [42,"#3b7ccb","#c6dcee",[1,.96,.88],1.75,[.42,.48,.58],[.25,.25,.225],0,2600,[0,0,0]]].map(a=>({el:a[0],z:a[1],h:a[2],c:a[3],i:a[4],u:a[5],d:a[6],n:a[7],f:a[8],g:a[9]})),
+  err:"",skyN:0,skyMs:0,shN:0,shMs:0,anchor:null,key:"",look:null};
+const natHx1507=h=>[1,3,5].map(i=>parseInt(h.substr(i,2),16)/255);
+for(const p of NAT1507.PAL){p.z=natHx1507(p.z);p.h=natHx1507(p.h);}
+const natS1507=(a,b,x)=>{const t=clamp((x-a)/(b-a),0,1);return t*t*(3-2*t);};
+const natDir1507=(az,alt)=>[Math.sin(az*D2R)*Math.cos(alt*D2R),Math.cos(az*D2R)*Math.cos(alt*D2R),Math.sin(alt*D2R)];
+function natActive1507(){return natMode1507!=="off"&&!photoTextureOn&&!arActive&&!NAT1507.err;}
+/* 太陽・月の高さ → 空と光（列車の街 skyLook と同じ） */
+function natLook1507(s){
+  const sa=s.sunAltAz,mo=s.moonAltAz||{az:0,alt:-30},ill=clamp(s.moon&&s.moon.illum||0,0,1);
+  const key=[sa.az,sa.alt,mo.az,mo.alt,ill,s.lp&&s.lp.base,natMode1507,cloudSkyOn1441()].join();if(NAT1507.key===key)return NAT1507.look;
+  const P=NAT1507.PAL,ga=sa.alt-(sa.alt>-2?.48*Math.exp(-Math.max(sa.alt,0)/2.2)*natS1507(-2,-.4,sa.alt):0),h=clamp(ga,-18,42);let i=0;while(i<P.length-2&&h>P[i+1].el)i++;
+  const A=P[i],B=P[i+1],t=(h-A.el)/(B.el-A.el),E={};for(const k in A)E[k]=Array.isArray(A[k])?A[k].map((v,j)=>lerp(v,B[k][j],t)):lerp(A[k],B[k],t);
+  if(sa.az<180){E.g=E.g.map((v,k)=>v*[.86,.92,1.25][k]);E.n*=.8+.2*natS1507(2,-8,h);}
+  const sd=natDir1507(sa.az,sa.alt),md=natDir1507(mo.az,mo.alt),sep=Math.acos(clamp(dot(sd,md),-1,1))/D2R,rs=s.sun&&s.sun.angularRadiusDeg||.2666,rm=s.moon&&s.moon.angularRadiusDeg||.259;
+  const hid=sep<.6?clamp((rs+rm-sep)/(2*rs),0,1):0,dim=1-hid*.93;E.i*=dim;
+  if(hid>0){for(const k of ["u","d"])E[k]=E[k].map(v=>v*(.12+.88*dim));for(const k of ["z","h"])E[k]=E[k].map(v=>v*Math.pow(.12+.88*dim,.45));}
+  let ecl=1;try{ecl=lunarEclipseLightFactor(s.moon.eclipse);}catch(e){}if(!Number.isFinite(ecl))ecl=1;
+  const ma=mo.alt,ml=Math.pow(ill,1.4)*natS1507(-.5,22,ma)*Math.max(.015,Math.min(1,ecl)),nt=natS1507(-3,-10,h);
+  E.i0=E.i;E.sd=sd;
+  if(h<-2){E.i=.17*ml*nt;const lo=natS1507(16,2,ma);E.c=[.62+.3*lo,.74-.08*lo,1-.45*lo];E.dir=natDir1507(mo.az,Math.max(4,ma));}
+  else{E.i*=natS1507(-.9,3,h);E.dir=natDir1507(sa.az,Math.max(3,sa.alt));}
+  const a=ml*nt;for(const [k,v] of [["z",[.020,.040,.105]],["h",[.075,.100,.135]],["u",[.026,.034,.060]],["d",[.012,.014,.021]]])E[k]=E[k].map((q,j)=>q+v[j]*a);
+  /* 街明かり：夜だけ、地平線の近くをその場所の光害に応じてほんのり明るく */
+  const lp=clamp(s.lp&&s.lp.base||0,0,1)*natS1507(-6,-15,h);E.h=E.h.map((q,j)=>q+lp*[.105,.085,.075][j]);
+  E.cl=(1-.92*natS1507(-4,-14,h))*(natMode1507==="cloud"&&!cloudSkyOn1441()?1:0);
+  const sl=natS1507(14,-1,sa.alt);E.sk=[1,lerp(.95,.42,sl),lerp(.86,.12,sl)];
+  /* 建物・列車・道路に掛ける明るさ：昼のいちばん明るい時を1にした比 */
+  const lit=q=>[0,1,2].map(j=>natFin1507(.30*((q.u[j]*.75+q.d[j]*.25)+q.c[j]*q.i*.42))),n0=lit(P[P.length-1]),n1=lit(E),day=clamp(s.twilight,0,1);
+  E.k=n1.map((v,j)=>clamp(lerp(1,v/n0[j],day),.2,1.1)*(1+.06*day));E.kl=E.k[0]*.3+E.k[1]*.59+E.k[2]*.11;
+  /* 日なたに対する日かげの明るさ（平らな地面） */
+  {const w=[0,1,2].map(j=>.30*E.u[j]),l=w.map((v,j)=>v+.30*E.c[j]*E.i*E.dir[2]);E.sh=w.map((v,j)=>clamp(natFin1507(v)/Math.max(.001,natFin1507(l[j])),0,1));E.shl=E.sh[0]*.3+E.sh[1]*.59+E.sh[2]*.11;}
+  NAT1507.key=key;return NAT1507.look=E;
+}
+const natFin1507=c=>Math.pow(clamp(c*(1+c*.10)/(1+c*.42)*1.12,0,1),1/2.2);
+/* 霞みの色（建物・列車用）。見ている向きの空の低いところ */
+function natHaze1507(E,az){
+  const L=v=>Math.pow(v,2.2),t=Math.pow(.16*1.2,.5),sh=Math.hypot(E.sd[0],E.sd[1])||1e-4,c=(Math.sin(az*D2R)*E.sd[0]+Math.cos(az*D2R)*E.sd[1])/sh*.5+.5,k=(Math.pow(c,6)*.95+.06)*Math.exp(-.16*3.4);
+  return [0,1,2].map(j=>natFin1507((lerp(L(E.h[j]),L(E.z[j]),t)+E.g[j]*k)*.96));
+}
+function natTune1507(E,az){const h=natHaze1507(E,az);return {day:PHOTO_TUNE_DEFAULT.day,night:PHOTO_TUNE_DEFAULT.night,haze:90,hazeRgb:h.map((v,j)=>Math.min(255,v*255/Math.max(.2,E.k[j])))};}
+const NAT_SHT1508=`uniform highp sampler2DShadow n7U;uniform float n7C,n7N1;uniform mat4 n7T[4];uniform vec4 n7B4[4];
+float n7tile(vec3 P,vec3 N,int k,vec2 o){
+  vec4 b=n7B4[k];if(b.z<0.5)return 1.0;vec3 s=(n7T[k]*vec4(P+N*(0.03+b.x*1.5),1.0)).xyz*0.5+0.5;
+  if(any(lessThan(s.xy,vec2(0.002)))||any(greaterThan(s.xy,vec2(0.998)))||s.z<0.0)return 1.0;
+  float a=0.0,z=min(s.z,0.99999)-b.y;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)a+=texture(n7U,vec3(clamp(s.xy+vec2(float(i),float(j))*1.25/n7N1,vec2(0.5/n7N1),vec2(1.0-0.5/n7N1))*0.5+o,z));return a/9.0;}
+float n7mod(vec3 P,vec3 N){if(n7C<0.5)return 1.0;return min(min(n7tile(P,N,0,vec2(0.0)),n7tile(P,N,1,vec2(0.5,0.0))),min(n7tile(P,N,2,vec2(0.0,0.5)),n7tile(P,N,3,vec2(0.5))));}
+`;
+const NAT_SHA1508=`uniform highp sampler2DShadow n7M;uniform mat4 n7A,n7B;uniform vec4 n7R;
+float n7tap(vec2 s,float z,float ox){float a=0.0;vec2 t=vec2(0.5,1.0)/vec2(n7R.z);
+  for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){vec2 q=clamp(s+vec2(float(i),float(j))/n7R.z*1.1,vec2(1.5/n7R.z),vec2(1.0-1.5/n7R.z));a+=texture(n7M,vec3(q.x*0.5+ox,q.y,z));}return a/9.0;}
+float n7sh(vec3 P,vec3 N){
+  if(n7R.w<0.5)return 1.0;
+  vec3 s=(n7A*vec4(P+N*n7R.x,1.0)).xyz*0.5+0.5;vec2 e=abs(s.xy-0.5)*2.0;float k=smoothstep(0.90,1.0,max(e.x,e.y)),a=0.0,b=1.0;
+  if(k<1.0)a=n7tap(s.xy,s.z,0.0);if(k<=0.0)return a;
+  s=(n7B*vec4(P+N*n7R.y,1.0)).xyz*0.5+0.5;e=abs(s.xy-0.5)*2.0;float m=smoothstep(0.85,1.0,max(e.x,e.y));if(m<1.0)b=mix(n7tap(s.xy,s.z,0.5),1.0,m);
+  return mix(a,b,k);}
+`;
+/* ═════ 【v1508】列車・お城・置いた模型の影 ═════
+   「自然な光」のとき、太陽（沈んだあとは月）から見た奥行きの絵を被写体ごとに1枚（4つまで）作り、地面・線路・道路・模型の床に落とす。
+   ・被写体を包む球だけを写すので、夕方の長い影も細かいまま。動いていない物は描き直さない。 */
+const SH1508={err:"",n:0,ms:0,tiles:0,names:[]};
+/* 1つの被写体：c=中心（網の座標）、R=半径、sig=変わったら描き直す印、draw=描き方 */
+function shCasters1508(gl,g,mesh,E){
+  const out=[],obs=[(state.lon-mesh.lon0)*mesh.mLon,(state.lat-mesh.lat0)*mesh.mLat],q=g.sh1508;
+  const add=(name,c,R,w,sig,draw)=>{const d=Math.max(1,Math.hypot(c[0]-obs[0],c[1]-obs[1])-R);if(R/d<.012)return;out.push({name,c,R,sig,draw,s:Math.min(3,R/d)*w});};
+  khTry1465(()=>{   /* リアルな列車：1編成ずつ */
+    const cars=khDraw1465(gl,g,mesh,()=>{},1,{maxKm:4,list1508:true});if(!Array.isArray(cars))return;
+    const by=new Map();for(const k of cars){let a=by.get(k.slot);if(!a)by.set(k.slot,a=[]);a.push(k);}
+    for(const a of by.values()){
+      const c=[0,1,2].map(j=>(Math.min(...a.map(k=>k.O[j]))+Math.max(...a.map(k=>k.O[j])))/2+(j===2?2:0)),R=Math.max(...a.map(k=>Math.hypot(k.O[0]-c[0],k.O[1]-c[1],k.O[2]+2-c[2])+17*k.sc));
+      add("列車",c,R,4,a.map(k=>k.M.key+k.O.map(v=>v.toFixed(2))+k.R[0].toFixed(4)+k.alt).join(),()=>{
+        const P=q.kh,L=P.L;gl.useProgram(P.p);
+        for(const k of a){const d=k.M.dec,m=g.kh1466[k.M.key];if(!d||!m)continue;gl.bindVertexArray(m.vao);gl.uniform1f(L.uUnit,d.unit);gl.uniform3fv(L.uKo,k.O);gl.uniformMatrix3fv(L.uKr,false,k.R);gl.uniform1f(L.uSc,k.sc);gl.uniform1f(L.uAlt,k.alt);khElems1496(gl,d,k.alt,false);}
+        return P;
+      });
+    }
+  });
+  for(const m of WALK3D_PHOTO_MODELS1358){   /* お城・橋・街など */
+    if(!m.on()||phone1409&&photoFar1412(m,mesh))continue;const r=g.photoRes&&g.photoRes[m.key],d=m.dec;if(!r||!r.ready||!r.vao||!d||!d.table)continue;
+    const b=shBox1508(m,d,r);if(!b)continue;const o=walk3dPhotoOff1359(m,mesh),hN=m.hide1434?m.hide1434():0;
+    add(m.key,[o[0]+b[0],o[1]+b[1],b[2]],b[3],1,m.key+o.map(v=>v.toFixed(2))+hN,()=>{
+      const P=q.ph,T=d.table;gl.useProgram(P.p);gl.uniform4f(P.L.uPOff,o[0],o[1],d.unit,d.alt0);gl.bindVertexArray(r.vao);
+      const nI=hN?1+d.table.reduce((a,v,i)=>i%5===4&&v>a?v:a,0):0;let s0=-1,n=0;const go=()=>{if(n)gl.drawElements(gl.TRIANGLES,n,gl.UNSIGNED_INT,s0*4);n=0;},put=(s,c)=>{if(n&&s===s0+n)n+=c;else{go();s0=s;n=c;}};
+      if(r.parts){for(const p of r.parts)put(p.start,p.count);}
+      else for(let p=0;p<d.np;p++){const im=T[p*5+4];if(hN>0&&(im===nI-2||hN>1&&im===nI-3))continue;put(T[p*5+2],T[p*5+3]);}
+      go();return P;
+    });
+  }
+  const km=mesh.kmz;if(km&&km.opaque){   /* 置いた模型・今までの車体：いちばん大きく見える物のまわり */
+    let best=null;for(const slot of kmzSlots){
+      if(!slot||!slot.visible||!slot.model||slot.model.lines||slot.glow||slot.flowerField||khUse1465(slot))continue;const cfg=kmzSlotSettings(slot);if(!Number.isFinite(cfg.lat)||!Number.isFinite(cfg.lon))continue;
+      const c=[(cfg.lon-mesh.lon0)*mesh.mLon,(cfg.lat-mesh.lat0)*mesh.mLat,0],h=(slot.model.height||10)*cfg.scale,R=clamp(Math.hypot(slot.model.width||0,slot.model.depth||0,slot.model.height||10)/2*cfg.scale+6,8,900);c[2]=(+cfg.altitude||0)+h/2;
+      const s=R/Math.max(1,Math.hypot(c[0]-obs[0],c[1]-obs[1])-R);if(!best||s>best.s)best={c,R,s};}
+    if(best)add("KMZ",best.c,best.R,1,mesh.kmzKey+best.c.map(v=>v.toFixed(2))+best.R.toFixed(1)+km.opaque.count,()=>{gl.useProgram(q.km.p);gl.bindVertexArray(km.opaque.vao);gl.drawArrays(gl.TRIANGLES,0,km.opaque.count);return q.km;});
+  }
+  return out.sort((a,b)=>b.s-a.s).slice(0,4);
+}
+function shBox1508(m,d,r){
+  if(m.box1508!==undefined)return m.box1508;let b=null;
+  if(d.e&&d.n&&d.a){const U=d.unit,l=[1e9,1e9,1e9],h=[-1e9,-1e9,-1e9];for(let i=0;i<d.e.length;i++){const v=[d.e[i],d.n[i],d.a[i]];for(let j=0;j<3;j++){if(v[j]<l[j])l[j]=v[j];if(v[j]>h[j])h[j]=v[j];}}
+    b=[(l[0]+h[0])/2*U,(l[1]+h[1])/2*U,d.alt0+(l[2]+h[2])*.005,Math.hypot((h[0]-l[0])*U,(h[1]-l[1])*U,(h[2]-l[2])*.01)/2+2];}
+  else if(r.parts&&r.parts.length){const P=r.parts,c=["x","y","z"].map(k=>(Math.min(...P.map(p=>p[k]-p.r))+Math.max(...P.map(p=>p[k]+p.r)))/2);b=[...c,Math.max(...P.map(p=>Math.hypot(p.x-c[0],p.y-c[1],p.z-c[2])+p.r))];}
+  return m.box1508=b;
+}
+function shProgs1508(gl,g){
+  if(g.sh1508)return g.sh1508;const mk=(t,s)=>{const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(h));return h;};
+  const link=(vs,src,names)=>{const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,"#version 300 es\nprecision highp float;precision highp int;uniform mat4 uM;\nvec4 S(vec3 P){return uM*vec4(P.xy,P.z-dot(P.xy,P.xy)/(2.0*6371000.0*7.0/6.0),1.0);}\n"+vs));gl.attachShader(p,mk(gl.FRAGMENT_SHADER,"#version 300 es\nprecision lowp float;void main(){}"));
+    for(const n of names){const l=gl.getAttribLocation(src,n);if(l>=0)gl.bindAttribLocation(p,l,n);}gl.linkProgram(p);if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));
+    const L={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const u=gl.getActiveUniform(p,i);L[u.name]=gl.getUniformLocation(p,u.name);}return {p,L};};
+  const q={ph:link("in float aE;in float aN;in float aA;uniform vec4 uPOff;void main(){gl_Position=S(vec3(uPOff.xy+vec2(aE,aN)*uPOff.z,uPOff.w+aA*0.01));}",g.photo.p,["aE","aN","aA"]),
+    km:link("in vec3 aPos;void main(){gl_Position=S(aPos);}",g.kmz.p,["aPos"])};
+  /* 列車の頂点の並びは、列車のシェーダーができてから合わせる */
+  Object.defineProperty(q,"kh",{get(){return this._kh||(this._kh=link("in vec3 aP;in uvec2 aK;uniform vec3 uKo;uniform mat3 uKr;uniform float uSc,uUnit,uAlt;void main(){float t=float(aK.y>>4u);gl_Position=t>0.5&&abs(t-uAlt)>0.5?vec4(2.0,2.0,2.0,1.0):S(uKo+uKr*(aP*uUnit)*uSc);}",g.kh1465.p,["aP","aK"]));}});
+  const N=q.N=phone1409?1024:2048;q.t=gl.createTexture();q.fb=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE30);gl.bindTexture(gl.TEXTURE_2D,q.t);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,N*2,N*2);
+  for(const [a,b] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL]])gl.texParameteri(gl.TEXTURE_2D,a,b);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,q.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,q.t,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error("影の板");
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.activeTexture(gl.TEXTURE0);q.sig=["","","",""];q.T=new Float32Array(64);q.B=new Float32Array(16);q.n=0;return g.sh1508=q;
+}
+function shPrep1508(gl,g,mesh,E,full){
+  if(SH1508.err)return;
+  try{
+    if(!(E.i>.002)){if(g.sh1508)g.sh1508.n=0;return;}
+    if(full&&walk3dFullKmzOn1354)try{walk3dKmzEnsure1355(mesh);}catch(e){}
+    const q=shProgs1508(gl,g),t0=performance.now(),N=q.N,D=E.dir,list=shCasters1508(gl,g,mesh,E),up=Math.abs(D[2])>.999?[0,1,0]:[0,0,1];let r=cross(up,D);{const l=Math.hypot(...r);r=r.map(v=>v/l);}const u=cross(D,r);
+    q.n=list.length;SH1508.tiles=q.n;SH1508.names=list.map(c=>c.name+Math.round(c.R));if(!q.n){gl.bindVertexArray(null);return;}
+    /* 同じ被写体は前と同じ枠を使い、描き直しを減らす */
+    const ds=D.map(v=>v.toFixed(phone1409&&playbackTimer?2:4)).join(),sig=list.map(c=>ds+c.name+c.sig),slot=new Array(4).fill(null),rest=[];list.forEach((c,i)=>{const k=q.sig.indexOf(sig[i]);if(k>=0&&!slot[k])slot[k]=[c,sig[i],true];else rest.push([c,sig[i],false]);});for(const x of rest)slot[slot.indexOf(null)]=x;
+    let begun=false;
+    slot.forEach((x,k)=>{
+      if(!x){q.T.fill(0,k*16,k*16+16);q.B[k*4+2]=0;return;}const [c,s,keep]=x,R=c.R,C=[c.c[0],c.c[1],c.c[2]-(c.c[0]**2+c.c[1]**2)/(2*6371000*7/6)],m=new Float32Array([r[0]/R,u[0]/R,-D[0]/R,0,r[1]/R,u[1]/R,-D[1]/R,0,r[2]/R,u[2]/R,-D[2]/R,0,-dot(r,C)/R,-dot(u,C)/R,dot(D,C)/R,1]);
+      if(!keep){
+        if(!begun){begun=true;gl.activeTexture(gl.TEXTURE30);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,q.fb);gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.disable(gl.CULL_FACE);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.clearDepth(1);gl.enable(gl.SCISSOR_TEST);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);}
+        const X=(k&1)*N,Y=(k>>1)*N;gl.viewport(X,Y,N,N);gl.scissor(X,Y,N,N);gl.clear(gl.DEPTH_BUFFER_BIT);for(const P of [q.ph,q.km,...(g.kh1465?[q.kh]:[])]){gl.useProgram(P.p);gl.uniformMatrix4fv(P.L.uM,false,m);}
+        c.draw();q.sig[k]=s;SH1508.n++;
+      }
+      q.T.set(m,k*16);q.B[k*4]=2*R/N;q.B[k*4+1]=.6/N;q.B[k*4+2]=1;
+    });
+    if(begun){gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+    gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);SH1508.ms=performance.now()-t0;
+  }catch(e){SH1508.err=String(e&&e.message||e);if(g.sh1508)g.sh1508.n=0;console.warn("[sh1508]",e);gl.disable(gl.POLYGON_OFFSET_FILL);gl.disable(gl.SCISSOR_TEST);gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.bindVertexArray(null);gl.activeTexture(gl.TEXTURE0);}
+}
+/* 影を受ける側へ渡す。種類のちがう読み口が同じ番号に重ならないよう、使わないときも番号は必ず渡す */
+function shRecv1508(gl,g,L,E,fish){
+  if(!L.n7U)return;gl.uniform1i(L.n7U,30);if(L.n7M)gl.uniform1i(L.n7M,31);
+  const q=g.sh1508,on=!!E&&!!q&&q.n>0&&!SH1508.err,line=L===g.line.L;
+  gl.uniform1f(L.n7C,on&&!(line&&fish)?1:0);if(line)gl.uniform1f(L.n7Ov,0);
+  if(on||line&&E){gl.activeTexture(gl.TEXTURE30);gl.bindTexture(gl.TEXTURE_2D,on?q.t:null);gl.activeTexture(gl.TEXTURE0);}
+  if(on){gl.uniformMatrix4fv(L["n7T[0]"],false,q.T);gl.uniform4fv(L["n7B4[0]"],q.B);gl.uniform1f(L.n7N1,q.N);}
+  if(L.n7Sh&&E)gl.uniform3fv(L.n7Sh,line?[E.shl,E.shl,E.shl]:E.sh);
+  if(line){const t=g.nat1507,o=!!E&&t&&t.sOn&&!fish;gl.uniform4f(L.n7R,1,1,1024,0);if(o){gl.activeTexture(gl.TEXTURE31);gl.bindTexture(gl.TEXTURE_2D,t.tex);gl.activeTexture(gl.TEXTURE0);gl.uniformMatrix4fv(L.n7A,false,t.A.m);gl.uniformMatrix4fv(L.n7B,false,t.B.m);gl.uniform4f(L.n7R,Math.max(4,t.A.tx*1.6),t.B.tx*1.4,t.N,1);}}
+}
+/* 止めた絵の道路・線路は本体が2Dで描くので、その上に重ねる「影だけの層」を作る */
+const shRoad1508={canvas:null,fresh:false};
+function shRoadLayer1508(gl,g,mesh,common,W,H){
+  shRoad1508.fresh=false;const q=g.sh1508,t=g.nat1507;if(!mesh.roadVao&&!mesh.railVao||!(t&&t.sOn||q&&q.n))return;
+  const L=g.line.L;gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.clearColor(0,0,0,0);gl.clear(gl.COLOR_BUFFER_BIT);gl.useProgram(g.line.p);common(L);photoClip1382(gl,g,L);gl.uniform1f(L.uRange,OSM_ROAD_RADIUS_KM*1000);gl.uniform1f(L.n7Ov,1);gl.uniform4f(L.uColor,0,0,0,1);
+  gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(false);for(const v of [mesh.roadVao,mesh.railVao])if(v){gl.bindVertexArray(v.vao);gl.drawElements(gl.TRIANGLES,v.count,gl.UNSIGNED_INT,0);}
+  gl.uniform1f(L.n7Ov,0);gl.depthMask(true);gl.bindVertexArray(null);
+  const c=shRoad1508.canvas||(shRoad1508.canvas=document.createElement("canvas"));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}const x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation="copy";x.drawImage(g.canvas,0,0);shRoad1508.fresh=true;
+}
+function shRoadPaint1508(ctx){
+  if(!shRoad1508.fresh||!natActive1507())return;shRoad1508.fresh=false;ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.filter="none";ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.drawImage(shRoad1508.canvas,0,0);ctx.restore();
+}
+const NAT_GLSL1507=`
+uniform vec3 n7SunD,n7Glow,n7SunC,n7AmbU,n7AmbD,n7SkyZ,n7SkyH;uniform vec4 n7Sun;uniform vec4 n7P;   /* n7P：霞みの距離, 雲の濃さ, 雲の時刻, ズーム */
+vec3 n7L(vec3 c){return pow(max(c,vec3(0.0)),vec3(2.2));}
+float n7h(vec2 p){p=mod(p,4096.0);p=fract(p*vec2(0.12334,0.45621));p+=dot(p,p+45.32);return fract(p.x*p.y);}
+float n7n(vec2 p){vec2 i=floor(p),f=fract(p);f=f*f*(3.0-2.0*f);return mix(mix(n7h(i),n7h(i+vec2(1,0)),f.x),mix(n7h(i+vec2(0,1)),n7h(i+vec2(1,1)),f.x),f.y);}
+vec3 n7sky(vec3 d){float h=d.z;vec3 c=mix(n7L(n7SkyH),n7L(n7SkyZ),pow(clamp(h*1.2,0.0,1.0),0.5));float az=dot(d.xy,n7SunD.xy)/max(1e-4,length(d.xy)*length(n7SunD.xy))*0.5+0.5;c+=n7Glow*(pow(az,6.0)*0.95+0.06)*exp(-max(h,0.0)*3.4);return h<0.0?mix(c,c*0.55,smoothstep(0.0,0.2,-h)):c;}
+vec3 n7clouds(vec3 c,vec3 d){
+  if(d.z<=0.0||n7P.y<=0.0)return c;vec2 u=d.xy/(d.z+0.16)*1.5+vec2(n7P.z,0.0)+40.0;float f=n7n(u)*0.5+n7n(u*2.1+3.0)*0.27+n7n(u*4.3)*0.15+n7n(u*9.0)*0.08,k=smoothstep(0.50,0.78,f)*smoothstep(0.0,0.16,d.z)*0.82*n7P.y,s=max(dot(d,n7SunD),0.0);
+  vec3 S=n7SunC*n7Sun.w,w=n7AmbU*0.95+S*0.42+S*0.12+S*pow(s,6.0)*0.5+n7Glow*0.55*pow(s*0.5+0.5,3.0);return mix(c,w*(1.0-0.25*smoothstep(0.6,0.95,f)),k);}
+vec3 n7fin(vec3 c){c=c*(1.0+c*0.10)/(1.0+c*0.42);return pow(clamp(c*1.12,0.0,1.0),vec3(1.0/2.2));}
+`;
+function natSkyU1507(gl,L,E,s,zm){
+  gl.uniform3fv(L.n7SunD,E.sd);gl.uniform3fv(L.n7Glow,E.g);if(L.n7SunC)gl.uniform3fv(L.n7SunC,E.c);if(L.n7AmbU)gl.uniform3fv(L.n7AmbU,E.u);if(L.n7AmbD)gl.uniform3fv(L.n7AmbD,E.d);gl.uniform3fv(L.n7SkyZ,E.z);gl.uniform3fv(L.n7SkyH,E.h);
+  if(L.n7Sun)gl.uniform4f(L.n7Sun,E.dir[0],E.dir[1],E.dir[2],E.i);gl.uniform4f(L.n7P,E.f,E.cl,((s.jd%4)*86400*.0004)%4096,zm);
+}
+/* 空。星・天の川・月・太陽はこの上に本体が描く */
+function natSky1507(ctx,s,W,H,scale,fish){
+  if(!natActive1507())return false;const t0=performance.now();
+  try{
+    const g=walk3dGl1334();if(!g||walk3dState1334().drawing)return false;const gl=g.gl;
+    const P=g.natSky1507||(g.natSky1507=(()=>{const p=g.make1426.program(`#version 300 es
+in vec2 aPos;void main(){gl_Position=vec4(aPos,0.0,1.0);}`,`#version 300 es
+precision highp float;precision highp int;
+uniform vec3 uR,uU,uF,uSK;uniform vec4 uV;uniform float uI0;out vec4 o;
+${NAT_GLSL1507}
+void main(){
+  vec2 q=gl_FragCoord.xy-uV.xy*0.5;vec3 d;
+  if(uV.w>0.5){float r=length(q),a=2.0*asin(min(1.0,r/uV.z));vec2 e=r>1e-5?q/r:vec2(0.0);d=(uR*e.x+uU*e.y)*sin(a)+uF*cos(a);}
+  else d=normalize(uF+(uR*q.x+uU*q.y)/uV.z);
+  vec3 c=n7sky(d);float s=max(dot(d,n7SunD),0.0),gz=1.0/(1.0+pow(n7P.w*0.16,2.0));vec3 S=uSK*uI0;c+=S*(pow(s,8.0)*0.07+pow(s,90.0)*0.16*gz+pow(s,2500.0)*0.55*gz);
+  c=n7clouds(c,d);
+  o=vec4(n7fin(c)+(fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-0.5)/255.0,1.0);
+}`);const v=gl.createVertexArray(),b=gl.createBuffer(),l=gl.getAttribLocation(p.p,"aPos");gl.bindVertexArray(v);gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(l);gl.vertexAttribPointer(l,2,gl.FLOAT,false,0,0);gl.bindVertexArray(null);p.v=v;return p;})());
+    if(g.canvas.width<W||g.canvas.height<H||!fish&&(g.canvas.width!==W||g.canvas.height!==H)){g.canvas.width=W;g.canvas.height=H;}
+    const E=natLook1507(s),F=toVec(s.facingAz,s.facingAlt),R=[cos(s.facingAz),-sin(s.facingAz),0],U=cross(R,F),L=P.L;
+    gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.viewport(0,0,W,H);gl.disable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.SCISSOR_TEST);gl.disable(gl.STENCIL_TEST);gl.disable(gl.CULL_FACE);gl.depthMask(false);gl.colorMask(true,true,true,true);
+    gl.useProgram(P.p);gl.uniform3fv(L.uR,R);gl.uniform3fv(L.uU,U);gl.uniform3fv(L.uF,F);gl.uniform3fv(L.uSK,E.sk);gl.uniform1f(L.uI0,E.i0);gl.uniform4f(L.uV,W,H,scale,fish?1:0);natSkyU1507(gl,L,E,s,s.focalLength*(s.sensor&&s.sensor.crop||1)/35);
+    gl.bindVertexArray(P.v);gl.drawArrays(gl.TRIANGLES,0,3);gl.bindVertexArray(null);gl.depthMask(true);
+    ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.globalCompositeOperation="source-over";ctx.filter="none";ctx.drawImage(g.canvas,0,g.canvas.height-H,W,H,0,0,W,H);ctx.restore();
+    NAT1507.skyN++;NAT1507.skyMs=performance.now()-t0;return true;
+  }catch(e){NAT1507.err="空: "+String(e&&e.message||e);console.warn("[nat1507]",e);return false;}
+}
+/* 太陽の丸の色：広角ではまぶしい白、望遠では沈みぎわの橙（列車の街と同じ） */
+function natSunRGB1507(s){
+  const E=natLook1507(s),z=s.focalLength*(s.sensor&&s.sensor.crop||1)/35,gz=1/(1+(z*.16)**2),L=v=>Math.pow(v,2.2);
+  return [1.6,1.45,1.5].map((m,j)=>Math.round(255*natFin1507(E.sk[j]*m*(1-gz)+(L(E.h[j])+E.g[j])*gz*gz+E.sk[j]*7.6*Math.pow(gz,1.3))));
+}
+/* 地形の点ごとの面の向き。at があれば格子の高さの差から、無ければ三角形から */
+function natNormals1507(m,at,bed){
+  const fine=m.fine1509;
+  const v=m.v,n=v.length/5,o=new Int16Array(n*4),N=at?null:new Float32Array(n*3),I=m.idx;
+  if(N)for(let i=0;i<I.length;i+=3){const a=I[i]*5,b=I[i+1]*5,c=I[i+2]*5,ux=v[b]-v[a],uy=v[b+1]-v[a+1],uz=v[b+2]-v[a+2],wx=v[c]-v[a],wy=v[c+1]-v[a+1],wz=v[c+2]-v[a+2];
+    let x=uy*wz-uz*wy,y=uz*wx-ux*wz,z=ux*wy-uy*wx;if(z<0){x=-x;y=-y;z=-z;}const q=1/Math.sqrt(Math.max(1e-6,Math.hypot(x,y,z)));   /* 細長い大きな三角形に引っぱられないよう、面積の平方根で重み付け */
+    for(let k=0;k<3;k++){const j=I[i+k]*3;N[j]+=x*q;N[j+1]+=y*q;N[j+2]+=z*q;}}
+  for(let i=0;i<n;i++){let x=0,y=0,z=1;
+    if(N){x=N[i*3];y=N[i*3+1];z=N[i*3+2];}
+    else{const X=v[i*5],Y=v[i*5+1],h=v[i*5+2],F=fine&&i>=fine.n0&&fine.st[i-fine.n0],r=F?2:10,A=F?bed:at,f=(a,b)=>{const q=A(a,b);return Number.isFinite(q)?q:h;};x=(f(X-r,Y)-f(X+r,Y))/(2*r);y=(f(X,Y-r)-f(X,Y+r))/(2*r);}
+    const l=Math.hypot(x,y,z)||1;o[i*4]=x/l*32767;o[i*4+1]=y/l*32767;o[i*4+2]=z/l*32767||32767;}
+  return o;
+}
+/* 地形のシェーダー：本体のものへ書き足して作る（水域・映り込み・雪・写真の模型の足元などは同じ計算） */
+function natTerrain1507(gl,g){
+  if(g.nat1507)return g.nat1507;
+  const {TVS,TFS}=g.make1426,rp=(s,a,b)=>{if(s.split(a).length!==2)throw new Error("地形の書き足し: "+a.slice(0,40));return s.replace(a,()=>b);};
+  let vs=rp(TVS,"void main(){\n  vec3 aP1382","in vec3 aN;out vec3 n7N;out highp vec3 n7S;\nvoid main(){\n  vec3 aP1382");
+  vs=rp(vs,"  vMerc=uMerc0+","  n7N=aN;n7S=vec3(aP1382.xy,aP1382.z-dot(aP1382.xy,aP1382.xy)/(2.0*REFF));\n  vMerc=uMerc0+");
+  let fs=rp(TFS,"bool pick(vec4 a,out vec2 uv){",`in vec3 n7N;in highp vec3 n7S;uniform vec2 n7O;
+${NAT_SHT1508}
+${NAT_GLSL1507}
+${NAT_SHA1508}
+float n7fog(){float d=length(vRel)/1000.0,k=n7P.x/2600.0;return min(0.90,1.0-exp(-(0.50*(1.0-exp(-max(d-0.06,0.0)/(2.6*k)))+max(d-0.06,0.0)/(40.0*k))));}
+vec3 n7air(vec3 c){vec3 v=normalize(vRel);return mix(c,n7sky(vec3(normalize(v.xy+vec2(1e-6)),0.16))*0.96,n7fog());}
+vec3 n7ground(vec3 fx,vec3 fy){
+  vec3 N=n7N;if(dot(N,N)<0.01){N=cross(dFdx(vRel),dFdy(vRel));if(N.z<0.0)N=-N;}N=normalize(N);
+  vec2 p=vFjO+n7O;float px=max(length(fx.xy),length(fy.xy));
+  #define N7(f) mix(n7n(p*f),0.5,smoothstep(0.25,0.7,px*f))
+  float wild=smoothstep(0.03,0.20,1.0-N.z+0.10*(N7(0.004)-0.5)),f=N7(0.0167)*0.6+N7(0.045)*0.4;
+  vec3 b=mix(vec3(94.0,114.0,66.0),vec3(57.0,82.0,50.0),wild)+f*vec3(24.0,22.0,13.0);b*=mix(1.0,0.62+0.75*(N7(0.0217)*0.55+N7(0.006)*0.45),wild);
+  b=n7L(b/255.0);b*=0.74+0.34*N7(0.09)+0.24*(N7(1.3)-0.5)+0.12+0.22*(N7(7.0)-0.5)+0.11;b=mix(b,b*vec3(1.12,1.03,0.72),smoothstep(0.55,0.85,N7(0.0021))*0.6);
+  if(vWater>0.5)b=n7L(vec3(116.0,112.0,92.0)/255.0);
+  vec4 fj=fujiSnow(fx,fy);b=mix(b,vec3(0.78,0.82,0.90),fj.a);
+  if(uSnowT.z>0.0){vec3 q=vec3(0.30+0.25*f);float a=1.0-(townSnow(vec3(1.0),q)-townSnow(vec3(0.0),q)).r;b=mix(b,vec3(0.76,0.80,0.88),clamp(a,0.0,1.0));}
+  float nl=max(dot(N,n7Sun.xyz),0.0),s=nl>0.0&&n7Sun.w>0.0?n7sh(n7S,N)*n7mod(n7S,N):0.0;
+  return n7fin(n7air(b*(mix(n7AmbD,n7AmbU,N.z*0.5+0.5)+n7SunC*n7Sun.w*nl*s)));
+}
+bool pick(vec4 a,out vec2 uv){`);
+  fs=rp(fs,"  vec3 cn=vLN,cd=vLD;","  if(!waterFrag){vec3 q=n7ground(fjx,fjy);if(uMirror>0.5){o=vec4(0.96*q,0.96);o1=vec4(0.96,0.0,0.0,0.96);}else o=vec4(q,1.0);return;}\n  vec3 cn=vLN,cd=vLD;");
+  fs=rp(fs,"vec3 L=0.96*mix(uRTop,uRBot,clamp((py-uRY0)/max(1.0,ph-uRY0),0.0,1.0))","vec3 n7r=normalize(vRel);{vec2 q=vFjO+n7O;float x=max(length(dFdx(vFjO)),length(dFdy(vFjO))),k=(uAW>0.0?1.0:0.0)*0.05*(-n7r.z)/(0.12-n7r.z);n7r+=k*vec3((n7n(q*vec2(0.21,0.17))-0.5)*(1.0-smoothstep(1.2,3.5,x))+(n7n(q*vec2(0.9,0.8)+9.0)-0.5)*0.6*(1.0-smoothstep(0.3,0.9,x)),0.0,(n7n(q*vec2(0.19,0.23)+31.0)-0.5)*(1.0-smoothstep(1.2,3.5,x))+(n7n(q*vec2(1.1,0.8)+5.0)-0.5)*0.6*(1.0-smoothstep(0.3,0.9,x)));n7r=normalize(n7r);}n7r.z=max(abs(n7r.z),0.004);vec3 L=0.96*n7fin(n7clouds(n7sky(n7r),n7r))");
+  fs=rp(fs,"if(uVOn>0.5){","if(false){");
+  fs=rp(fs,"    o=vec4(post(base*(1.0-uAW*La)+uAW*(0.88*layer+0.12*La*TINT)),1.0);return;",`    {vec3 v=normalize(vRel);float c=clamp(-v.z,0.0,1.0),F=mix(0.60,0.97,pow(1.0-c,2.2))*(uAW>0.0?1.0:0.0);
+      vec3 w=n7fin(vec3(0.030,0.072,0.088)*(uAW>0.0?1.0:2.2)*(n7AmbU+n7SunC*n7Sun.w*0.5*n7sh(n7S,vec3(0.0,0.0,1.0))*n7mod(n7S,vec3(0.0,0.0,1.0))));
+      o=vec4(mix(mix(w,clamp(layer/0.96,0.0,1.0),F),n7fin(n7sky(vec3(normalize(v.xy+vec2(1e-6)),0.16))*0.96),n7fog()*0.55),1.0);return;}`);
+  const mk=(t,s)=>{const h=gl.createShader(t);gl.shaderSource(h,s);gl.compileShader(h);if(!gl.getShaderParameter(h,gl.COMPILE_STATUS))throw new Error(gl.getShaderInfoLog(h));return h;};
+  const link=(a,b)=>{const p=gl.createProgram();gl.attachShader(p,mk(gl.VERTEX_SHADER,a));gl.attachShader(p,mk(gl.FRAGMENT_SHADER,b));
+    for(const n of ["aPos","aWater","aSteep"]){const l=gl.getAttribLocation(g.terrain0_1507.p,n);if(l>=0)gl.bindAttribLocation(p,l,n);}gl.bindAttribLocation(p,7,"aN");gl.linkProgram(p);
+    if(!gl.getProgramParameter(p,gl.LINK_STATUS))throw new Error(gl.getProgramInfoLog(p));const L={},n=gl.getProgramParameter(p,gl.ACTIVE_UNIFORMS);for(let i=0;i<n;i++){const u=gl.getActiveUniform(p,i);L[u.name]=gl.getUniformLocation(p,u.name);}return {p,L};};
+  const q=link(vs,fs);
+  q.sh=link(`#version 300 es
+precision highp float;in vec3 aPos;uniform mat4 uM;void main(){gl_Position=uM*vec4(aPos.xy,aPos.z-dot(aPos.xy,aPos.xy)/(2.0*6371000.0*7.0/6.0),1.0);}`,`#version 300 es
+precision lowp float;void main(){}`);
+  return g.nat1507=q;
+}
+/* 太陽（月）から見た奥行き。地形か光の向きが変わったときだけ描き直す */
+function natShadow1507(gl,g,mesh,E){
+  const q=g.nat1507,N=phone1409?1024:2048,qz=phone1409&&playbackTimer?4:20,az=Math.round(Math.atan2(E.dir[0],E.dir[1])/D2R*qz)/qz,al=Math.round(Math.asin(E.dir[2])/D2R*qz)/qz;
+  if(!(E.i>.002)){q.sOn=false;return;}q.sOn=true;
+  if(!q.tex){q.tex=gl.createTexture();q.fb=gl.createFramebuffer();gl.activeTexture(gl.TEXTURE31);gl.bindTexture(gl.TEXTURE_2D,q.tex);gl.texStorage2D(gl.TEXTURE_2D,1,gl.DEPTH_COMPONENT24,N*2,N);
+    for(const [a,b] of [[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE],[gl.TEXTURE_COMPARE_MODE,gl.COMPARE_REF_TO_TEXTURE],[gl.TEXTURE_COMPARE_FUNC,gl.LEQUAL]])gl.texParameteri(gl.TEXTURE_2D,a,b);
+    gl.bindFramebuffer(gl.FRAMEBUFFER,q.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.DEPTH_ATTACHMENT,gl.TEXTURE_2D,q.tex,0);gl.drawBuffers([gl.NONE]);gl.readBuffer(gl.NONE);if(gl.checkFramebufferStatus(gl.FRAMEBUFFER)!==gl.FRAMEBUFFER_COMPLETE)throw new Error("影の板");}
+  if(q.sMesh===mesh&&q.sAz===az&&q.sAl===al&&q.sFuji===!!mesh.fujiVao)return;
+  const t0=performance.now(),D=natDir1507(az,al),r=[Math.cos(az*D2R),-Math.sin(az*D2R),0],u=cross(r,D).map(v=>-v);if(u[2]<0)for(let i=0;i<3;i++)u[i]=-u[i];
+  const [z0,z1]=mesh.natZ1507||[-50,3000],box=(R,lo,hi)=>{const a=R*Math.abs(D[2]),b=Math.abs(u[2]),v0=-a+lo*b,v1=a+hi*b,cv=(v0+v1)/2,hv=(v1-v0)/2+20,S=90000+R;
+    return {m:new Float32Array([r[0]/R,u[0]/hv,-D[0]/S,0, r[1]/R,u[1]/hv,-D[1]/S,0, r[2]/R,u[2]/hv,-D[2]/S,0, 0,-cv/hv,0,1]),tx:2*Math.max(R,hv)/N};};
+  const A=box(3300,z0,z1),B=box(32000,-1200,3800);q.A=A;q.B=B;
+  gl.activeTexture(gl.TEXTURE31);gl.bindTexture(gl.TEXTURE_2D,null);gl.bindFramebuffer(gl.FRAMEBUFFER,q.fb);gl.disable(gl.BLEND);gl.disable(gl.STENCIL_TEST);gl.disable(gl.CULL_FACE);const sc=gl.isEnabled(gl.SCISSOR_TEST);gl.disable(gl.SCISSOR_TEST);gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);
+  gl.viewport(0,0,N*2,N);gl.clearDepth(1);gl.clear(gl.DEPTH_BUFFER_BIT);gl.useProgram(q.sh.p);gl.enable(gl.POLYGON_OFFSET_FILL);gl.polygonOffset(1.5,3);
+  for(const [x,b] of [[0,A],[N,B]]){gl.viewport(x,0,N,N);gl.uniformMatrix4fv(q.sh.L.uM,false,b.m);for(const v of [mesh.detailVao,mesh.nearVao,mesh.rayVao,mesh.fujiVao])if(v){gl.bindVertexArray(v.vao);gl.drawElements(gl.TRIANGLES,v.count,gl.UNSIGNED_INT,0);}}
+  gl.disable(gl.POLYGON_OFFSET_FILL);gl.bindVertexArray(null);gl.bindFramebuffer(gl.FRAMEBUFFER,null);if(sc)gl.enable(gl.SCISSOR_TEST);gl.activeTexture(gl.TEXTURE0);
+  Object.assign(q,{sMesh:mesh,sAz:az,sAl:al,sFuji:!!mesh.fujiVao,N});NAT1507.shN++;NAT1507.shMs=performance.now()-t0;
+}
+/* 1コマの前：地形のシェーダーと、建物・列車に渡す霞みの色を入れ替える。使わないときは元に戻す */
+function natFrame1507(gl,g,mesh,az,full){
+  if(!g.terrain0_1507)g.terrain0_1507=g.terrain;if(!mesh.tune0_1507)mesh.tune0_1507=mesh.tune;
+  if(natActive1507())try{
+    const q=natTerrain1507(gl,g),E=natLook1507(state);natShadow1507(gl,g,mesh,E);shPrep1508(gl,g,mesh,E,full);g.terrain=q;mesh.tune=natTune1507(E,az);return E;
+  }catch(e){NAT1507.err="地形: "+String(e&&e.message||e);console.warn("[nat1507]",e);gl.bindFramebuffer(gl.FRAMEBUFFER,null);}
+  g.terrain=g.terrain0_1507;mesh.tune=mesh.tune0_1507;return null;
+}
+function natUniforms1507(gl,g,mesh,E){
+  const q=g.nat1507,L=q.L;natSkyU1507(gl,L,E,state,1);
+  gl.activeTexture(gl.TEXTURE31);gl.bindTexture(gl.TEXTURE_2D,q.sOn?q.tex:null);gl.uniform1i(L.n7M,31);gl.activeTexture(gl.TEXTURE0);
+  if(q.sOn){gl.uniformMatrix4fv(L.n7A,false,q.A.m);gl.uniformMatrix4fv(L.n7B,false,q.B.m);gl.uniform4f(L.n7R,Math.max(4,q.A.tx*1.6),q.B.tx*1.4,q.N,1);}else gl.uniform4f(L.n7R,1,1,1024,0);
+  /* 地面の模様は土地に固定（網を作り直しても動かない） */
+  let a=NAT1507.anchor;if(!a||Math.abs(a.lat-mesh.lat0)>.4||Math.abs(a.lon-mesh.lon0)>.5)a=NAT1507.anchor={lat:mesh.lat0,lon:mesh.lon0,m:mesh.mLon};
+  gl.uniform2f(L.n7O,(mesh.lon0-a.lon)*a.m,(mesh.lat0-a.lat)*mesh.mLat);
+}
+/* 色の比。g.sky は空の写し（そのまま）、道路・橋は止めた絵の ctx.filter と同じ明るさだけの比 */
+function natK1507(gl,g,L,E,fish){
+  shRecv1508(gl,g,L,E,fish);
+  if(!L.uNatK)return;if(!E||L===g.sky.L){gl.uniform4f(L.uNatK,1,1,1,0);return;}
+  if(L===g.line.L||L===g.bridge.L)gl.uniform4f(L.uNatK,E.kl,E.kl,E.kl,1);
+  else if(g.kh1465&&L===g.kh1465.L)gl.uniform4f(L.uNatK,...E.k.map(v=>Math.sqrt(v)),1);
+  else gl.uniform4f(L.uNatK,...E.k,2-clamp(state.twilight,0,1));
+}
+function natSync1507(){
+  const b=document.getElementById("popupNatBtn1507");if(!b)return;const on=natMode1507!=="off";
+  b.textContent="自然な光："+({cloud:"雲あり",clear:"雲なし"}[natMode1507]||"OFF");b.classList.toggle("active",on);b.setAttribute("aria-pressed",String(on));
+}
+function natSet1507(v,quiet){natMode1507=v==="cloud"||v==="clear"?v:"off";NAT1507.key="";NAT1507.err="";natSync1507();if(quiet)return;drawPhoto._terrainRenderKey=null;syncDisplayPopupControls();update();walk3dSchedule1334();scheduleSaveSettings();}
+document.getElementById("popupNatBtn1507")?.addEventListener("click",()=>natSet1507({cloud:"clear",clear:"off",off:"cloud"}[natMode1507]));
+natSync1507();
 function walk3dDrawCore1340(near,o){
   const st=walk3dState1334();
   const {sky,mesh,ex,ey,W,H,az,alt,lat,lon}=o,fc=o.face||null;   /* 【v1439】fc＝魚眼の1面 */
@@ -70893,7 +71380,7 @@ function walk3dDrawCore1340(near,o){
     const gt=walk3dGroundTone1334(near?near.groundFilter:sky.groundFilter);if(!gt)return near?null:walk3dNote1334("地上の色調整が扱えない");
     const pt=walk3dPhotoTone1334(state);if(!pt)return near?null:walk3dNote1334("写真の色調整が扱えない");
     const g=walk3dGl1334();if(!g)return near?null:walk3dNote1334("WebGL2なし");
-    const gl=g.gl;
+    const gl=g.gl,nat1507=natFrame1507(gl,g,mesh,az,!!near&&near.full);   /* 【v1507】 */
     if(!fc&&(g.canvas.width!==W||g.canvas.height!==H)){g.canvas.width=W;g.canvas.height=H;}
     const t0=performance.now();
     let photoDrawn1361=false;   /* 【v1361】 */
@@ -70913,8 +71400,9 @@ function walk3dDrawCore1340(near,o){
     const lv1410=phone1409&&!near&&!fc?gpu1410.level:0,mir1447=[1,.72,.5,.5][lv1410],sig1447=lv1410>2?[...eye,...F,focal].join():"";let slot1447=0;if(lv1410>2)g.mirN1447=(g.mirN1447||0)+1;   /* 【v1447】 */
     const n=.3,f=300000,K=(f+n)/(f-n),Kb=-2*f*n/(f-n);
     const vp=new Float32Array([R[0]*sx,U[0]*sy,F[0]*K,F[0], R[1]*sx,U[1]*sy,F[1]*K,F[1], R[2]*sx,U[2]*sy,F[2]*K,F[2], 0,0,Kb,0]);
-    const night=clamp(1-state.twilight,0,1),scrA=(arActive||near)?0:.25*night;   /* 【v1340】止まった絵では本体が最後に画面全体へ掛ける */
+    const night=clamp(1-state.twilight,0,1),scrA=(arActive||near||natActive1507())?0:.25*night;   /* 【v1340】止まった絵では本体が最後に画面全体へ掛ける */
     const common=L=>{
+      natK1507(gl,g,L,nat1507,fc);
       gl.uniform3f(L.uEye,eye[0],eye[1],eye[2]);gl.uniformMatrix4fv(L.uVP,false,vp);gl.uniform1f(L.uFar,f);
       if(L.uGeo){const ge=geoGpuCoef1372(mesh.lat0);gl.uniform4f(L.uGeo,mesh.mLat,mesh.mLon,ge.sinChi0,ge.cosChi0);gl.uniform1f(L.uGeoOn,walk3dGeoOn1356?1:0);
         if(L.uGeoE)gl.uniform4f(L.uGeoE,ge.c1,ge.c2,ge.c3,ge.alpha);if(L.uGeoR)gl.uniform1f(L.uGeoR,ge.R);}
@@ -70944,7 +71432,7 @@ function walk3dDrawCore1340(near,o){
     gl.enable(gl.DEPTH_TEST);gl.depthMask(true);
     }
     /* 地形 */
-    const L=g.terrain.L;gl.useProgram(g.terrain.p);common(L);
+    const L=g.terrain.L;gl.useProgram(g.terrain.p);common(L);if(nat1507)natUniforms1507(gl,g,mesh,nat1507);
     gl.uniform1f(L.uNearGrassKm,Math.max(NEAR_GRASS_RANGE_KM1334,eyeHeightAboveGroundM()*2/1000));
     const dayF=clamp(near?near.dayFactor:sky.dayFactor,0,1);
     gl.uniform1f(L.uDay,dayF);
@@ -71108,6 +71596,7 @@ function walk3dDrawCore1340(near,o){
        本体は模型を「模型より手前の地形の稜線（帯の地形から作る）」より上だけ残して描くので、表示している3Dの地形とずれて
        山の上の建物の下側が削れていた。本体の模型はこのあと上に重なる（同じ色なので見た目は変わらない）。 */
     if(near&&near.full&&walk3dFullKmzOn1354){walk3dKmzEnsure1355(mesh);const km0=mesh.kmz;if(km0&&km0.opaque){gl.useProgram(g.kmz.p);common(g.kmz.L);gl.uniform3fv(g.kmz.L.uFwd,F);gl.uniform1f(g.kmz.L.uMode,0);gl.uniform1f(g.kmz.L.uMirror,0);gl.bindVertexArray(km0.opaque.vao);gl.drawArrays(gl.TRIANGLES,0,km0.opaque.count);}}
+    if(near&&near.full)rbDraw1509(gl,g,mesh,common,day);   /* 【v1509】 */
     if(near&&near.full&&mesh.trailVao){   /* 【v1381】止めた絵の登山道（本体の線は3Dの地形に覆われて見えなかった） */
       const LL=g.line.L;gl.useProgram(g.line.p);common(LL);photoClip1382(gl,g,LL);gl.uniform1f(LL.uRange,OSM_ROAD_RADIUS_KM*1000);
       gl.enable(gl.BLEND);gl.blendFuncSeparate(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA,gl.ZERO,gl.ONE);gl.depthMask(false);
@@ -71139,6 +71628,7 @@ function walk3dDrawCore1340(near,o){
       if(mesh.trailVao){gl.clear(gl.STENCIL_BUFFER_BIT);draw(mesh.trailVao,"trail",.74,.92,0);}   /* 【v1381】登山道 */
       gl.disable(gl.STENCIL_TEST);gl.disable(gl.BLEND);gl.depthMask(true);
     }
+    rbDraw1509(gl,g,mesh,common,day);   /* 【v1509】 */
     bdraw(false);gl.disable(gl.BLEND);   /* 【v1339】橋（道路のあと。本体と同じ順） */
     try{gl.enable(gl.DEPTH_TEST);gl.depthFunc(gl.LEQUAL);gl.depthMask(true);gl.disable(gl.STENCIL_TEST);photoDrawn1361=!!walk3dPhotoDraw1358(gl,g,mesh,common,dayF)||paddyAny1396();if(photoDrawn1361)photoWaterDraw1382(gl,g,mesh,dayF,photoView1383());}catch(e){st.lastError="写真の模型: "+String(e&&e.message||e);}   /* 【v1361】 */
     khTry1465(()=>khDraw1465(gl,g,mesh,common,dayF,{}));   /* 【v1465】 */
@@ -71214,6 +71704,10 @@ function walk3dDrawCore1340(near,o){
           st.nearPhotoMask1361=mk;
         }catch(e){st.nearPhotoMask1361=null;st.lastError="写真の模型の型: "+String(e&&e.message||e);}
       }
+      if(nat1507&&near.full)try{   /* 【v1508】道路・線路に落ちる影の層 */
+        if(out===g.canvas){const c=st.nearCopy1361||(st.nearCopy1361=document.createElement("canvas"));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}const x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation="copy";x.filter="none";x.globalAlpha=1;x.drawImage(g.canvas,0,0);x.globalCompositeOperation="source-over";out=c;}
+        shRoadLayer1508(gl,g,mesh,common,W,H);
+      }catch(e){SH1508.err="道路の影: "+String(e&&e.message||e);}
       if(khTry1465(()=>khSlots1465(near.full?120:2.5).length||khLamps1466(mesh,near.full?120:2.5).length)){   /* 【v1465】列車だけの層。先に、描いた絵を写し取る */
         if(out===g.canvas){const c=st.nearCopy1361||(st.nearCopy1361=document.createElement("canvas"));if(c.width!==W||c.height!==H){c.width=W;c.height=H;}
           const x=c.getContext("2d");x.setTransform(1,0,0,1,0,0);x.globalCompositeOperation="copy";x.filter="none";x.globalAlpha=1;x.drawImage(g.canvas,0,0);x.globalCompositeOperation="source-over";out=c;}
